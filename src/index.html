@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#100f18"><title>Noël Studio · 圣诞树工坊</title>
+<meta name="description" content="挑选一棵会发光的圣诞树，藏入照片、音乐和写给朋友的话，制作专属圣诞贺卡和视频。">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="./assets/noel.svg" type="image/svg+xml">
+<style id="css">@@CSS@@</style>
+<style data-zh-face="Marker">@font-face{font-family:Marker;src:url(./assets/type-Marker.woff2) format('woff2');font-display:swap;unicode-range:U+2E80-303F,U+3100-312F,U+31A0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF01-FF60,U+20000-323AF;}</style>
+<style data-zh-face="Happy">@font-face{font-family:Happy;src:url(./assets/type-Happy.woff2) format('woff2');font-display:swap;unicode-range:U+2E80-303F,U+3100-312F,U+31A0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF01-FF60,U+20000-323AF;}</style>
+<style data-zh-face="Butter">@font-face{font-family:Butter;src:url(./assets/type-Butter.woff2) format('woff2');font-display:swap;unicode-range:U+2E80-303F,U+3100-312F,U+31A0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF01-FF60,U+20000-323AF;}</style>
+<style data-zh-face="Cang">@font-face{font-family:Cang;src:url(./assets/type-Cang.woff2) format('woff2');font-display:swap;unicode-range:U+2E80-303F,U+3100-312F,U+31A0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF01-FF60,U+20000-323AF;}</style>
+<style data-zh-face="Mang">@font-face{font-family:Mang;src:url(./assets/type-Mang.woff2) format('woff2');font-display:swap;unicode-range:U+2E80-303F,U+3100-312F,U+31A0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF01-FF60,U+20000-323AF;}</style>
+<style data-zh-face="Shan">@font-face{font-family:Shan;src:url(./assets/type-Shan.woff2) format('woff2');font-display:swap;unicode-range:U+2E80-303F,U+3100-312F,U+31A0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FE10-FE1F,U+FE30-FE4F,U+FF01-FF60,U+20000-323AF;}</style>
+</head>
+<body class="choosing">
+<header id="header">
+ <div class="brand">
+ <svg viewBox="0 0 56 56" aria-hidden="true" fill="none"><defs><linearGradient id="logo" x2="0.9" y2="1"><stop stop-color="#ffeace"/><stop offset=".55" stop-color="#ffb3dc"/><stop offset="1" stop-color="#f08dbb"/></linearGradient></defs>
+ <g stroke="url(#logo)" stroke-width="2.45" stroke-linecap="round"><path d="M28 12C61 27 3 23 12 36c6 8 46-1 34 11-6 6-23 6-35 1M29 14c-36 12 12 14 12 19M11 40c-8 3-4 7 6 7"/></g>
+ <path fill="#ffd4be" d="m28 0 1.8 5.4 5.6.2-4.6 3.2 1.6 5.5L28 11l-4.4 3.3 1.6-5.5-4.6-3.2 5.6-.2ZM41 12q0 6 5 6-5 0-5 6 0-6-5-6 5 0 5-6M8 17q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4M47 28q0 5 4 5-4 0-4 5 0-5-4-5 4 0 4-5"/></svg>
+ <strong>Noël</strong><em>Studio</em>
+ </div>
+ <div class="actions">
+  <div class="languages" role="group" aria-label="Interface language">
+   <button data-lang="en" lang="en" title="English" aria-label="English">EN</button>
+   <button data-lang="zh-CN" lang="zh-CN" title="简体中文" aria-label="简体中文">中文</button>
+  </div>
+  <button class="ib" id="info" title="Guide" aria-label="Guide" data-ic="help"></button>
+  <b class="sep"></b>
+  <button class="ib" id="undo" title="Undo" aria-label="Undo" disabled data-ic="undo"></button>
+  <button class="ib" id="redo" title="Redo" aria-label="Redo" disabled data-ic="redo"></button>
+  <b class="sep"></b>
+  <button id="preview" class="button" data-ic="eye"><span>Preview</span></button>
+  <button id="export" class="button primary" data-ic="film"><span>Create video</span></button>
+ </div>
+</header>
+<section id="welcome" aria-labelledby="chooseTitle">
+ <canvas id="welcomeSky" aria-hidden="true" width="1800" height="1100"></canvas>
+ <div class="collection">
+  <h1 id="chooseTitle"><i aria-hidden="true"></i>Choose your tree<i aria-hidden="true"></i></h1>
+  <div id="treeChoices"></div>
+  <p id="welcomeLoading" role="status">Lighting the stars…</p>
+  <noscript><style>#welcomeLoading{display:none}</style><p>请复制网址到 Safari 或 Chrome 打开，并允许此网站运行 JavaScript。<br>Open this link in your browser with JavaScript enabled.</p></noscript>
+  <button type="button" class="button" id="openSaved" data-ic="mail" hidden>Import interactive card</button>
+  <input id="savedFile" type="file" accept=".html,.htm,text/html" hidden>
+  <p id="welcomeBrowser" hidden></p>
+ </div>
+</section>
+<main>
+ <section id="studio">
+ <div class="scene" id="screen"><canvas id="view" width="1000" height="1000" aria-label="Tap a charm to open your surprise"></canvas></div>
+ <div class="tl"><button id="back" class="subtle" data-ic="back" aria-label="Edit" hidden><span>Edit</span></button><button id="replay" class="subtle" data-ic="reset">Replay intro</button></div>
+ <div class="tr">
+  <div class="languages" role="group" aria-label="Interface language">
+   <button data-lang="en" lang="en" title="English" aria-label="English">EN</button>
+   <button data-lang="zh-CN" lang="zh-CN" title="简体中文" aria-label="简体中文">中文</button>
+  </div>
+  <button title="Read card" aria-label="Read card" id="read" class="round" data-ic="mail"></button><button title="Play music" id="music" class="round" aria-label="Play music" data-ic="mute"></button>
+ </div>
+ <div class="bar" id="playTools">
+  <button class="round" id="pause" aria-label="Pause" title="Pause" data-ic="pause"></button><b class="sep"></b>
+  <button data-mode="auto" aria-pressed="true" data-ic="spin">Orbit</button><button data-mode="stars" data-ic="sparkle">Starfield</button><button data-mode="hand" data-ic="hand">Hand tracking</button>
+ </div>
+ <div class="status" id="interaction" hidden></div>
+ <div id="starTools" class="bar" role="group" aria-label="Starfield" hidden>
+  <button id="spreadStars" data-ic="sparkle"><span id="spreadLabel">Scatter</span></button>
+  <b class="sep"></b>
+  <button id="pickMemory" data-ic="image"><span id="focusLabel">View</span></button>
+  <button id="nextMemory" data-ic="arrow" title="Next frame" aria-label="Next frame"></button>
+  <button id="finishStars">Done</button>
+ </div>
+ <div class="cam" hidden><video id="webcam" muted autoplay playsinline></video><span id="dot"></span><button class="round" aria-label="Stop camera" id="stopCam" data-ic="x"></button></div>
+ <div id="liveUI" hidden><div class="timer"><i></i><span id="elapsed"></span></div><button id="discard" class="subtle">Cancel</button><button id="finish" data-ic="stop" class="button primary">Finish</button></div>
+ <div id="count" hidden></div>
+ <div id="loading">Lighting the stars…</div>
+ </section>
+ <aside>
+ <nav aria-label="Tree studio">
+  <button data-tab="tree" aria-pressed="true" data-ic="tree">Tree</button>
+  <button data-tab="intro" data-ic="intro">Intro</button>
+  <button data-tab="deco" data-ic="gift">Charms</button>
+  <button data-tab="card" data-ic="mail">Card</button>
+  <button data-tab="fx" data-ic="sparkle">Light</button>
+  <button data-tab="songs" data-ic="notes">Music</button>
+ </nav>
+ <div class="scroll" id="scroll">
+  <section id="treePanel">
+    <div class="row heading"><h2>Tree style</h2><button class="lite" id="random" data-ic="wand">Shuffle</button></div>
+    <div id="kinds"></div>
+    <div class="block" id="backdropPanel">
+      <div class="row">
+        <h2 id="backdropTitle">Backdrop</h2>
+        <label class="range">Snowfall<input id="snow" type="range" min="0" max="100"><output for="snow"></output></label>
+      </div>
+      <div id="bgs" role="group" aria-labelledby="backdropTitle"></div>
+    </div>
+    <div class="block">
+      <div class="row"><h2>Tree color</h2><button id="hex" class="value" title="Custom color"></button></div>
+      <div class="swatches" id="tints"></div>
+      <div id="satinSettings" hidden>
+        <label class="range">Ribbon width<input id="silkWidth" type="range" min="55" max="145"><output></output></label>
+        <label class="range">Drape<input id="drape" type="range" min="0" max="100"><output></output></label>
+      </div>
+    </div>
+    <div class="block" id="topperPanel">
+      <h2>Tree topper</h2>
+      <div class="tops" id="tops"></div>
+      <div id="topperLook" hidden>
+        <div class="row"><h3>Topper color</h3><button id="topHex" class="value" title="Custom color"></button><button class="lite" id="resetTopColor" data-ic="reset">Default color</button></div>
+        <div class="swatches" id="topColors"></div>
+        <div class="row"><h3>Topper finish</h3><button class="lite" id="resetTopMaterial" data-ic="reset">Default finish</button></div>
+        <div class="finishGrid" id="topFinishes" role="group" aria-label="Topper finish"></div>
+      </div>
+    </div>
+    <div class="block" id="basePanel">
+      <h2>Under the tree</h2>
+      <div id="baseChoices" role="group" aria-label="Under the tree"></div>
+      <label class="range" id="baseSizeRow">Base size<input type="range" id="baseSize" min="65" max="120" value="100"><output></output></label>
+    </div>
+    <div class="block">
+      <div class="row"><h2>Opening scene</h2><button class="lite" id="toIntro"><span></span><i data-ic="arrow"></i></button></div>
+      <button class="full" id="toDeco" data-ic="gift">Hide a surprise in a charm<i data-ic="arrow"></i></button>
+    </div>
+  </section>
+  <section id="introPanel" hidden>
+    <div class="row heading"><h2>Opening scene</h2><button class="lite" id="tryIntro" data-ic="reset">Replay</button></div>
+    <div id="introControls">
+      <h3>Tree entrance</h3>
+      <div id="treeReveals" role="group" aria-label="Tree entrance">
+       <button data-reveal-mode="classic"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M6 24Q21 25 25 8M34 24Q19 25 15 8M20 12V26" stroke-dasharray="1 3"/><path d="M20 2Q20 8 26 8Q20 8 20 14Q20 8 14 8Q20 8 20 2" fill="currentColor"/><path d="M7 13h4m-2-2v4m20 0h4m-2-2v4"/></svg>Classic</button>
+       <button data-reveal-mode="rise"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M5 22Q20 27 35 22M9 16Q20 20 31 16M14 10Q20 12 26 10"/><path d="M18 4h4m-2-2v4M6 18v1m28-1v1" /></svg>Light up</button>
+       <button data-reveal-mode="follow"><svg viewBox="0 0 40 30" aria-hidden="true"><path d="M5 26C24 27 46 17 22 17S11 10 22 9Q29 8 23 3M18 5l5-2 3 4"/><path d="M31 9v5m-2.5-2.5h5M9 20v1" /></svg>Follow light</button>
+      </div>
+      <p id="revealStory" class="tip"></p>
+      <div class="row" id="skyChoice"><h3>Fireworks</h3>
+       <div id="fireworkModes" role="group" aria-label="Fireworks"><button data-fireworks="off">None</button><button data-fireworks="gold">Gold</button><button data-fireworks="festival">Festival</button></div>
+      </div>
+      <div class="transport">
+       <button class="round" id="introPlay" aria-label="Play"></button>
+       <input aria-label="Intro position" type="range" id="seekIntro" min="0" max="1000" value="0" step="1">
+       <output for="seekIntro" id="introTime"></output>
+      </div>
+    </div>
+    <p class="tip" id="introOff" hidden>Start with your finished tree.</p>
+    <h3 class="preludeTitle">Prelude</h3>
+    <div id="openings"></div>
+    <div id="introOptions">
+      <label class="range" id="magicRow">Dream glow<input type="range" id="introMagic" min="0" max="100" value="70"><output></output></label>
+      <p class="tip" id="introStory"></p>
+      <div id="boxRow" class="row setting"><label for="box">Gift box</label><select id="box"><option value="auto">Match tree</option><option value="pink">Blush</option><option value="red">Cranberry</option></select></div>
+      <div id="speedRow" class="row setting"><span>Intro speed</span><select id="introRate"><option value="0.75">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></div>
+    </div>
+  </section>
+  <section id="decoPanel" hidden>
+    <div id="shelf">
+      <div class="row heading"><h2>Charm sets</h2><button class="lite" id="removeSet" data-ic="reset" disabled>Remove set</button></div>
+      <div id="charmSets"></div>
+      <div id="charmControls">
+       <label class="range">Density<input id="charmDensity" type="range" min="0" max="160" step="5" value="100" aria-describedby="densityHelp"><output for="charmDensity">100%</output></label>
+       <label class="range">Overall size<input id="charmScale" type="range" min="50" max="160" step="5" value="100"><output for="charmScale">100%</output></label>
+       <div class="row"><span id="charmCount" aria-live="polite"></span><button class="lite" id="resetCharmControls" data-ic="reset">Reset sliders</button></div>
+      </div>
+      <p class="tip" id="densityHelp"></p>
+      <div class="block">
+      <div class="row heading"><h2>Add a charm</h2><button class="lite" id="newArt" data-ic="cut">Upload & cut out</button></div>
+      <div class="group" id="stockGroup" role="group" aria-label="3D finish"><button data-stock="glass">Frosted</button><button data-stock="line">Glow</button><button data-stock="enamel">Enamel</button><button data-stock="dust">Particles</button></div>
+      <div id="store"></div>
+      <p class="tip">Add a charm, then drag it onto a branch. Tap it to choose a photo, a note or a gift.</p>
+      </div>
+      <div class="block">
+       <div class="row heading"><h2>Charm palette</h2><button class="lite" id="resetPalette" data-ic="reset">Reset colors</button></div>
+       <div id="charmThemes"></div>
+       <p class="tip" id="themeHint">Palettes affect built-in charms only. Uploads keep their own colors.</p>
+      </div>
+      <div class="block">
+       <div class="row"><h2 id="hungLabel">On your tree</h2><button class="lite" id="clearAll" data-ic="trash">Remove all</button></div>
+       <div id="hung"></div>
+      </div>
+    </div>
+    <div id="itemPanel" hidden>
+      <div class="row heading"><button class="lite" id="allItems" data-ic="back">All charms</button><button class="lite" id="remove" data-ic="trash">Remove</button></div>
+      <div class="row itemHead"><canvas id="currentArt" width="156" height="156"></canvas><h2 id="itemName"></h2><button class="lite" id="duplicate" data-ic="copy">Duplicate</button></div>
+      <div id="finishChooser">
+       <div class="row"><h3>3D finish</h3><button class="lite" id="applyAll">Apply to built-in charms</button><button id="originalArt" class="lite" data-ic="reset" hidden>Original image</button></div>
+       <div class="finishGrid" id="styleGroup" role="group" aria-label="3D finish">
+        <button data-material="glass"><canvas width="136" height="136"></canvas><span>Frosted</span></button>
+        <button data-material="line"><canvas width="136" height="136"></canvas><span>Glow</span></button>
+        <button data-material="enamel"><canvas width="136" height="136"></canvas><span>Enamel</span></button>
+        <button data-material="dust"><canvas width="136" height="136"></canvas><span>Particles</span></button>
+       </div>
+      </div>
+      <div id="branchSettings">
+       <label class="switch" id="photoClipRow" hidden><span>Photo clip</span><input type="checkbox" id="photoClip"></label>
+       <label class="range" id="photo3DRow" hidden>3D effect<input id="photo3D" type="range" min="0" max="100" value="70"><output></output></label>
+       <label class="range">Branch depth<input id="depth" type="range" min="0" max="100"><output></output></label>
+       <div class="row depthGuide"><span>In front</span><span>Inside the tree</span></div>
+      </div>
+      <div id="itemColor">
+       <div class="row"><h3>Charm color</h3><button id="inheritColor" class="lite" data-ic="reset">Use palette</button></div>
+       <div id="charmColors" class="swatches"></div>
+       <div class="row"><button class="value" id="charmHex" title="Custom color"></button><button class="lite" id="sameColor">Use on all built-in charms</button></div>
+      </div>
+      <div id="uploadColor" hidden>
+       <div class="row"><h3>Image color</h3><button id="resetArt" class="lite" data-ic="reset">Restore original color</button></div>
+       <p class="tip">Uploads keep their original colors until you choose a finish. Palettes never recolor them.</p>
+      </div>
+      <div id="libraryFinish">
+       <label class="range" id="sizeRow">Size<input id="size" type="range" min="20" max="245"><output></output></label>
+       <label class="range" id="angleRow">Rotation<input id="angle" type="range" min="-180" max="180"><output></output></label>
+       <label class="range" id="satRow">Saturation<input id="sat" type="range" min="0" max="100"><output></output></label>
+       <label class="range" id="opacityRow">Opacity<input id="opacity" type="range" min="0" max="100"><output></output></label>
+       <label class="range" id="litRow">Outer glow<input id="lit" type="range" min="0" max="100"><output></output></label>
+      </div>
+      <div class="block">
+       <h2>What’s inside?</h2>
+       <div class="group choices"><button data-surprise="none">Nothing</button><button data-surprise="photo">Photo</button><button data-surprise="text">Note</button><button data-surprise="gift">Gift</button></div>
+       <button class="upload" id="photoDrop" hidden><img id="photoMini" alt="Selected picture" hidden><i data-ic="image"></i><span>Choose a photo</span></button>
+       <div id="pictureSettings" hidden>
+        <div class="row"><button class="lite" id="clearPic">Remove image</button><button id="resetPic" class="lite" data-ic="reset">Restore original color</button></div>
+        <label class="range">Image saturation<input id="pictureSat" type="range" min="0" max="200" value="100"><output></output></label>
+       </div>
+       <label id="caption" class="field"><span>Message</span><textarea id="itemText" rows="3" maxlength="130" placeholder="Write something for your friend…"></textarea></label>
+       <p id="noneHint" class="tip">Add a photo, a note or a picture of your gift to make this charm interactive.</p>
+       <div class="two"><button class="button" id="peek" data-ic="eye">Preview</button><button class="button primary" id="done">Done</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="cardPanel" hidden>
+    <div class="row heading"><h2>Greeting</h2><button class="lite" id="openCard" data-ic="eye">Read card</button></div>
+    <label class="field">Title<input id="title" type="text" maxlength="38"></label>
+    <label class="field">Subtitle<input id="note" type="text" maxlength="38"></label>
+    <div class="block" id="typePanel">
+     <h2>Chinese typeface</h2>
+     <div id="zhFonts" role="group" aria-label="Chinese typeface"></div>
+     <h2>English typeface</h2>
+     <div id="fonts" role="group" aria-label="English typeface"></div>
+     <label class="range">Size<input id="fontSize" type="range" min="65" max="130"><output></output></label>
+     <div class="row"><h3>Text color</h3><button class="lite" id="resetInk" data-ic="reset">Match tree</button></div><div id="inks" class="swatches"></div>
+    </div>
+    <div class="block">
+     <label class="switch"><h2>Letter</h2><input type="checkbox" id="endLetter"></label>
+     <div id="letterPanel">
+       <label class="field">To<input id="recipient" type="text" maxlength="34"></label>
+       <label class="field">Message<textarea id="letter" maxlength="180" rows="4"></textarea></label>
+       <label class="field">From<input id="signed" type="text" maxlength="30"></label>
+       <p class="tip">Your letter appears beside the tree in landscape videos and at the end in other formats. Tap the envelope to read it anytime.</p>
+     </div>
+    </div>
+  </section>
+  <section id="fxPanel" hidden>
+   <div class="row heading"><h2>Light trail</h2></div>
+   <div class="group" id="lightStyles" role="group" aria-label="Light trail"><button data-band="stream" data-zh="粒子">Particles</button><button data-band="silk">Silk</button><button data-band="pearl">Pearls</button><button data-band="none">Off</button></div>
+   <div class="row" id="particleTracks" hidden>
+     <h3>Particle tracks</h3>
+     <div class="group" role="group" aria-label="Particle tracks">
+      <button data-track="single"><svg class="trackIcon" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 13Q5 4 12 9T22 5"/></svg>Single</button>
+      <button data-track="double"><svg class="trackIcon" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 10Q5 1 12 6T22 2 M2 16Q5 7 12 12T22 8"/></svg>Double</button>
+     </div>
+   </div>
+   <div class="row colorTitle"><h3>Light color</h3><button id="resetBeam" class="lite" data-ic="reset">Match tree</button></div>
+   <div class="swatches" id="beams"></div>
+   <label class="range">Brightness<input id="bandPower" type="range" min="0" max="100"><output></output></label>
+   <label class="range">Spin speed<input id="spin" type="range" min="0" max="100"><output></output></label>
+   <label class="range">Particle density<input id="amount" type="range" min="0" max="100"><output></output></label>
+   <label class="range">Twinkle<input id="spark" type="range" min="0" max="100"><output></output></label>
+   <div class="block">
+    <h2>Starfield</h2>
+    <div class="two"><button id="tryStars" class="full" data-ic="sparkle">Try without camera</button><button id="tryHand" class="full" data-ic="hand">Hand tracking</button></div>
+    <p class="tip">Open your palm to scatter the tree. Move to rotate, pinch a frame to bring it closer and release to put it back. Make a fist to gather the tree.</p>
+    <p class="tip">Add a photo, gift or note to a charm, or upload your own charm. The starfield uses your greeting when no memories are attached.</p>
+   </div>
+  </section>
+  <section id="songsPanel" hidden>
+    <div class="row heading"><h2>Soundtrack</h2><button class="lite" id="addSong" data-ic="plus">Import audio</button></div>
+    <div id="songList"></div>
+    <label class="range">Volume<input id="volume" type="range" min="0" max="100"><output></output></label>
+    <label class="switch"><span>Music in video and card</span><input type="checkbox" id="musicEnabled"></label>
+    <p class="tip">Tap a track to select and listen. Tap it again to stop listening. Your friend can play the music by tapping the speaker.</p>
+    <p id="audioNotice" class="tip" hidden>With music on, the interactive card includes your entire selected audio file.</p>
+  </section>
+ </div>
+ </aside>
+</main>
+<input type="file" id="songFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac" hidden>
+<input type="file" id="pictureFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic" hidden>
+<input type="file" id="artFile" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic" hidden>
+<dialog id="cut" aria-label="Cut out">
+ <div class="row"><h2>Make a charm</h2><button id="cutCompare" data-ic="eye" aria-pressed="false" disabled>Original</button><button class="ib close" data-ic="x" aria-label="Close"></button></div>
+ <div class="checker">
+  <div id="cutStage"><canvas id="crop" aria-describedby="brushTip"></canvas><canvas id="cutOverlay" aria-hidden="true"></canvas><i id="cutCursor" hidden></i></div>
+  <span id="cutStatus" role="status" hidden>Selecting subject…</span>
+ </div>
+ <div class="cutTools">
+  <button id="cutAuto" data-ic="wand">Auto cutout</button>
+  <button data-brush="keep" data-ic="plus">Keep</button>
+  <button data-brush="drop" data-ic="minus">Remove</button>
+ </div>
+ <div class="group"><button data-brush="flood">Remove color</button><button data-brush="erase">Erase</button><button data-brush="restore">Restore</button></div>
+ <p class="tip" id="brushTip" role="status"></p>
+ <label class="range"><span id="tolerance">Tolerance</span><input id="brushSize" type="range" min="1" max="100" value="25"><output>25</output></label>
+ <div class="row"><button class="lite" id="cutUndo" data-ic="undo">Undo</button><button class="lite" id="cutReset" data-ic="reset">Reset</button><button class="button primary" id="cutSave" data-ic="plus">Add to tree</button></div>
+</dialog>
+<dialog id="filmProof" aria-label="Story preview">
+ <div class="row"><h2>Story preview</h2><button class="ib close" data-ic="x" aria-label="Close"></button></div>
+ <canvas id="proofFrame" width="720" height="1280" aria-label="Preview 9:16"></canvas>
+ <div id="proofNav">
+  <button id="proofPrevious" class="ib" data-ic="back" aria-label="Previous scene"></button>
+  <span id="proofName" aria-live="polite"></span>
+  <button id="proofNext" class="ib" data-ic="back" aria-label="Next scene"></button>
+ </div>
+</dialog>
+
+<dialog id="output" aria-label="Create video">
+ <div class="row"><h2 id="outTitle">Create video</h2><button class="ib close" data-ic="x" aria-label="Close"></button></div>
+ <div id="settings">
+  <button type="button" id="resumeFilm" class="button stretch" hidden>Last video</button>
+  <div class="group"><button data-record="auto">Auto video</button><button data-record="draw">Record my moves</button></div>
+  <div class="row sizes"><button data-ratio="wide"><i></i>Wide 16:9</button><button data-ratio="tall"><i></i>Story 9:16</button><button data-ratio="square"><i></i>Square 1:1</button></div>
+  <div id="storyControls" hidden>
+   <button class="button" id="checkStory" data-ic="eye">Preview 9:16</button>
+   <label class="row setting" id="letterTimeRow"><span>Letter duration</span><select id="letterTime"><option value="0">Auto</option><option value="4.25">4.25 sec</option><option value="6">6 sec</option><option value="8">8 sec</option><option value="12">12 sec</option><option value="16">16 sec</option><option value="20">20 sec</option><option value="25">25 sec</option></select></label>
+  </div>
+  <div id="autoSetup">
+   <label class="switch"><span>Open hidden surprises</span><input id="autoShow" type="checkbox"></label>
+   <div class="row setting"><span>Time per charm</span><select id="hold"><option value="3.5">3.5 sec</option><option value="5">5 sec</option><option value="7">7 sec</option></select></div>
+  </div>
+  <div id="drawSetup" hidden>
+    <div class="group"><button data-control="stars" data-ic="point">Pointer</button><button data-control="hand" data-ic="hand">Hand tracking</button></div>
+    <div class="row setting"><span>Recording length</span><select id="limit"><option value="12">12 sec</option><option value="20" selected>20 sec</option><option value="30">30 sec</option><option value="60">60 sec</option></select></div>
+    <p class="tip">After the countdown, scatter the tree, turn it and view frames. Only the animation is recorded.</p>
+  </div>
+  <label class="switch"><span>Music in video and card</span><input type="checkbox" id="includeMusic"></label>
+  <div class="row setting" id="exportSongRow"><span>Soundtrack</span><select id="exportSong" aria-label="Soundtrack"></select></div>
+  <p class="tip" id="exportAudioNotice" hidden>With music on, the interactive card includes your entire selected audio file.</p>
+  <p id="browserHint" hidden></p>
+  <p id="summary"></p>
+  <button class="button primary stretch" id="render" data-ic="film"><span>Create video</span></button>
+  <button class="button stretch" id="sendCard" data-ic="mail">Save interactive card</button>
+  <p class="tip">For a clickable tree with hand tracking, share the interactive HTML file. The video captures the animation and reveals.</p>
+ </div>
+ <div id="progress" hidden>
+  <canvas id="progressView" width="400" height="225"></canvas>
+  <div class="row"><span id="progressText">Rendering…</span><strong id="percent"></strong></div>
+  <progress value="0" max="1"></progress>
+  <button id="cancelRender" class="button stretch">Cancel</button>
+ </div>
+ <div id="result" hidden>
+  <video controls id="player" playsinline></video>
+  <p class="tip" id="outDetails"></p>
+  <div id="filmActions">
+   <button type="button" id="shareMovie" class="button" hidden></button>
+   <a id="saveFilm" class="button primary" target="_blank" rel="noopener noreferrer" download></a>
+   <a id="openMovie" class="button" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+  <p id="saveStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+  <button id="again" class="button stretch">Back to settings</button>
+ </div>
+ <p id="err" hidden></p>
+</dialog>
+<dialog id="guide" aria-label="Guide">
+ <div class="row"><h2>Your Christmas tree</h2><button class="ib close" data-ic="x" aria-label="Close"></button></div>
+ <div class="explain">
+  <p>Choose a tree style, then open Intro. Mix a prelude, a tree entrance and fireworks. Choose Tree only to go straight to the entrance, or Skip intro to show the finished tree.</p>
+  <p>Tap a charm to hide a surprise. Drag it into place. Upload transparent artwork or cut out your own. Preview shows what your friend will see.</p>
+  <p>Use Starfield to drag and tap without a camera. Select Hand tracking to use your camera.</p>
+  <p>Open your palm to scatter the tree. Move to rotate, pinch a frame to bring it closer and release to put it back. Make a fist to gather the tree.</p>
+  <p>Auto video opens your surprises in turn. Record my moves captures the starfield and the frames you view. Keep this window visible during rendering.</p>
+  <p>Photos and gestures stay on your device. Your card includes the images you attach. Save your work before closing or refreshing this window.</p>
+  <details><summary>Art and licenses</summary>@@NOTICES@@</details>
+ </div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+<script id="media" type="application/json">@@MEDIA@@</script>
+<script id="songs" type="application/json">{}</script>
+<script id="mp4">@@MUXER@@</script>
+<script id="core">@@CORE@@</script>
+<script id="editor">@@EDITOR@@</script><script>init()</script>
+<!-- Model data is populated on demand from static assets. -->
+<script id="libraries" type="application/json"></script>
+<script id="handModel" type="application/octet-stream"></script>
+<script id="cutModel" type="application/octet-stream"></script>
+</body></html>

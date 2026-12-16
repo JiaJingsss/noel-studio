@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bin binary
+*.woff2 binary
+*.webp binary
+*.jpg binary
+*.mp3 binary
+*.png binary
+/index.html linguist-generated=true
+/assets/vision.json linguist-vendored=true -diff
+/vendor/** linguist-vendored=true
