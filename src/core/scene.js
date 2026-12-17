@@ -729,7 +729,10 @@ function scene(target,t,o={}){
     c.translate(0,-125);c.scale(1.15,1.15)
  }else if(small){
     c.translate(0,-148);c.scale(1.18,1.18)
- }else{c.translate(wide&&intro?dx*ease(a,5.68,7.95):dx,dy);c.scale(scale,scale)}
+ }else{
+   const pan=shot?.follow?shot.release:wide&&intro?ease(a,5.68,7.95):1;
+   c.translate(dx*pan,dy);c.scale(scale,scale)
+ }
  const insideGlobe=globe&&!shot&&a<5.42;
  if(insideGlobe){
    globeLayer(c,a,s,false);

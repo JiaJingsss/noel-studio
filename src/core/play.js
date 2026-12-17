@@ -121,7 +121,8 @@ function frame(ts){
  // Keep the current composition on screen while image work owns the editor.
  // Discard elapsed wall time so that closing the dialog never skips ahead.
  if(EDIT&&cutSuspended){lastRAF=0;return}
- if(!booted||busy||ts-lastRAF<30)return;
+ const tracking=opening&&playing&&S.treeReveal==='follow';
+ if(!booted||busy||ts-lastRAF<(tracking?15:30))return;
  let dt=lastRAF?min(.1,(ts-lastRAF)/1000):0;lastRAF=ts;
  if(playing&&!(holding?.a&&EDIT&&!previewing&&!live))phase+=dt;
  if(opening&&playing&&phase>=introLength()){opening=false;setControls()}

@@ -1,7 +1,7 @@
 let method='auto',ratio='wide',inputMode='stars',movie=null,abortRender=false,finishedClip=null;
 // Keep the original control labels so the recipient can switch languages independently.
 const playerTemplate=$('#studio').outerHTML;
-const dimensions={wide:[1280,720],tall:[720,1280],square:[960,960]},FPS=24;
+const dimensions={wide:[1280,720],tall:[720,1280],square:[960,960]};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function storySeconds(minimum){
  const letters=Array.from(S.letter.trim()).reduce((n,t)=>n+(/\s/u.test(t)?0:/[\x00-\x7f]/.test(t)?.4:1),0);
@@ -23,7 +23,7 @@ function openStoryPreview(){
  const show=delta=>{
    pos=(pos+delta+scenes.length)%scenes.length;
    const {time,label}=scenes[pos];
-   filmFrame(frame,Math.round(time*FPS)/FPS,p);
+   filmFrame(frame,Math.round(time*p.fps)/p.fps,p);
    $('#proofName').textContent=label+(scenes.length>1?'   ·   '+(pos+1)+' / '+scenes.length:'   ·   9:16')
  };
  prev.disabled=next.disabled=scenes.length===1;
@@ -68,7 +68,8 @@ function filmPlan(clip=null){
    const duration=story?cardTime:4;
    slides=[{a:{type:'letter'},at:length+.25,duration}];length+=duration+1.6
  }else if(story&&method==='draw'&&!clip&&S.endLetter)length+=cardTime+1.6;
- return {intro,width,height,slides,clip,length:Math.ceil(length*FPS)/FPS,sound:$('#includeMusic').checked&&S.volume>0,song:S.song,volume:S.volume}
+ const fps=intro&&S.treeReveal==='follow'?30:24;
+ return {intro,width,height,slides,clip,fps,length:Math.ceil(length*fps)/fps,sound:$('#includeMusic').checked&&S.volume>0,song:S.song,volume:S.volume}
 }
 function filmFrame(out,t,plan){
  const {clip,slides,intro}=plan;
@@ -197,23 +198,24 @@ async function renderScore(plan){
 }
 async function nativeMp4(plan,frame){
  if(!window.VideoEncoder||!window.VideoFrame||!window.Mp4Muxer)return null;
- const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'realtime',framerate:FPS,bitrate:5600000,avc:{format:'avc'}};
+ const {fps}=plan;
+ const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'realtime',framerate:fps,bitrate:5600000,avc:{format:'avc'}};
  const acfg={codec:'mp4a.40.2',numberOfChannels:2,sampleRate:48000,bitrate:160000};
  if(!(await VideoEncoder.isConfigSupported(cfg)).supported)return null;
  if(plan.sound&&(!window.AudioEncoder||!(await AudioEncoder.isConfigSupported(acfg)).supported))return null;
  let muxer=new Mp4Muxer.Muxer({
-    target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cfg.width,height:cfg.height,frameRate:FPS},
+    target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cfg.width,height:cfg.height,frameRate:fps},
     ...(plan.sound?{audio:{codec:'aac',numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory',firstTimestampBehavior:'offset'
  });
  let failed=null,voice,v=new VideoEncoder({output:(chunk,meta)=>{try{muxer.addVideoChunk(chunk,meta)}catch(e){failed=e}},error:e=>failed=e});
  try{
    v.configure(cfg);
-   let N=Math.round(plan.length*FPS),prev=0;
+   let N=Math.round(plan.length*fps),prev=0;
    for(let i=0;i<N;i++){
      checkAbort();if(failed)throw failed;
-     filmFrame(frame,i/FPS,plan);
-     let f=new VideoFrame(frame,{timestamp:Math.round(i*1e6/FPS),duration:Math.round((i+1)*1e6/FPS)-Math.round(i*1e6/FPS)});
-     try{v.encode(f,{keyFrame:i%(FPS*2)===0})}finally{f.close()}
+     filmFrame(frame,i/fps,plan);
+     let f=new VideoFrame(frame,{timestamp:Math.round(i*1e6/fps),duration:Math.round((i+1)*1e6/fps)-Math.round(i*1e6/fps)});
+     try{v.encode(f,{keyFrame:i%(fps*2)===0})}finally{f.close()}
      if(performance.now()-prev>=95||i===N-1){prev=performance.now();percent(frame,(i+1)/N*.95);await wait(0)}
      while(v.encodeQueueSize>5&&!failed){checkAbort();await wait(4)}
    }
@@ -240,7 +242,7 @@ async function captureFallback(plan,frame){
  let mimeType=types.find(q=>MediaRecorder.isTypeSupported(q));
  if(!mimeType)throw Error('Try creating your video in desktop Chrome.')
  $('#progressText').textContent=ui('Recording in real time…');
- const stream=frame.captureStream(FPS);let audio,source,rec;
+ const stream=frame.captureStream(plan.fps);let audio,source,rec;
  try{
   if(plan.sound){
     audio=new AudioContext();await audio.resume();let dest=audio.createMediaStreamDestination(),music=await renderScore(plan);

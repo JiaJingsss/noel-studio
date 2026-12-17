@@ -1,6 +1,17 @@
 // The entrance is sampled from the intro clock, so a seek, an offline render
 // and a live frame all visit the same camera position and the same branches.
 const ascent=(()=>{
+ // Time-based ramps keep scrubbing, playback and video exports in sync.
+ function glide(t,from,to){
+   const u=clamp((t-from)/(to-from));
+   return u*u*u*(10+u*(6*u-15))
+ }
+ function travel(v){
+   // Integrate a smoothstep velocity ramp at either end of a steady climb.
+   const ramp=.24,d=min(v,1-v),q=d/ramp;
+   const distance=(d<ramp?ramp*q**3*(1-q*.5):d-ramp*.5)/(1-ramp);
+   return v<.5?distance:1-distance
+ }
  function pose(a,t,design){
    const {opening:id,treeReveal:mode}=design;
    if((mode!=='rise'&&mode!=='follow')||a>=8.1)return null;
@@ -9,47 +20,47 @@ const ascent=(()=>{
    const end=5.69+.13*start,elapsed=a-start,duration=end-start;
    // Accelerate out of the pool, cruise freely and linger over the crown.
    const v=clamp(elapsed/duration),r=.17;
-   const p=(v<r?.5*v*v/r:v>1-r?1-r-.5*(1-v)**2/r:v-r*.5)/(1-r);
+   const p=follow?travel(v):(v<r?.5*v*v/r:v>1-r?1-r-.5*(1-v)**2/r:v-r*.5)/(1-r);
    const landing=id==='sleigh';
-   const s={...design},enter=direct?1:landing?ease(elapsed,-.16,.82):ease(elapsed,-.92,.39);
-   const release=ease(a,end-.14,end+1.54),lock=follow?enter*(1-release):0;
+   const soften=follow?glide:ease;
+   const s={...design},enter=direct?1:landing?soften(elapsed,-.16,.82):soften(elapsed,-.92,.39);
+   const release=follow?glide(a,end,end+1.9):ease(a,end-.14,end+1.54),lock=follow?enter*(1-release):0;
    const reveal=landing?ease(elapsed,-.12,.31):ease(elapsed,-.62,.18);
    const line=838-645*p+108*(1-ease(elapsed,-.27,.41))-132*ease(a,end-.2,end+.54);
    if(line>62){
      s.riseLine=line;s.unspool=p+.1*ease(a,end-.14,end+.43)
    }
-   const swing=follow?.34:.105;
-   s.lensYaw=swing*sin((p-.31)*PI*1.37)*(1-release);
-   // Let the filament slip around the crown as we ride its leading edge.
-   // Stabilising its azimuth avoids whipping the camera through six turns.
+   s.lensYaw=follow?0:.105*sin((p-.31)*PI*1.37)*(1-release);
    const u=1-p;
    if(follow){
      const {phase,sweep}=bandPath(t,s);
-     const azimuth=PI*.5+.81*cos(p*TAU*1.17+.26)*(landing?enter:1);
+     // Keep the leading spark on the near face. Only its small angular
+     // offset needs settling. Fading sweep*u would spin the whole garland.
+     const azimuth=PI*.5+.19*sin(TAU*p);
      const unwind=s.band==='silk'?TAU:0;
-     s.guide=(s.guide||0)+(azimuth-phase-sweep*u-unwind)*(1-ease(p,.84,1))
+     s.guide=(s.guide||0)-sweep*u+(azimuth-phase-unwind)*(1-glide(a,end-.42,end+1.88))
    }
    const route=bandPath(t,s),[bx,by]=route.at(u);
-   const dock=ease(p,.955,1);
-   const x=lerp(bx,0,dock),y=lerp(by,196,dock);
+   const dock=follow?glide(p,.81,1):ease(p,.955,1);
+   const x=lerp(bx,0,dock),y=follow?lerp(840,196,p):lerp(by,196,dock);
    // The prelude starts in the tree colour. Only the travelling light
    // follows the chosen garland colour as it reaches the branches.
    const bandColor=s.band==='silk'?s.silkColor:s.beam;
    const tone=follow&&s.band!=='none'&&bandColor?mix(s.tint,bandColor,ease(p,.01,.28)):s.tint;
-   return {s,a,t,p,u,end,start,direct,follow,route,lock,enter,release,reveal,x,y,tone,
+   return {s,a,t,p,u,end,start,direct,follow,route,lock,enter,release,reveal,x,y,bx,by,tone,
      clock:id==='sleigh'?a*1.31:id==='globe'?a*1.46:id==='gift'?a+1.55*max(0,a-.69)*ease(a,.69,.96):
        id==='light'?a*1.23:id==='silk'?a*1.68:a*1.16,
      size:ease(a,end-.12,end+.33),ground:ease(elapsed,-.64,.87)}
  }
  function camera(c,m,scale,dy,w){
-   const {p,lock,x,y}=m;
+   const {p,lock}=m;
    if(!lock)return;
-   const zoom=1+lock*(1.12+.48*sin(PI*p)+.29*p)*clamp(w/950,.63,1);
-   // Follow the ascent but filter out the motion of individual folds.
-   const aim=lerp(840-644*p,y,.24),cx=x*.69;
-   const horizon=lerp(616,411,ease(p,.05,.94));
-   c.translate((1-lock)*cx,lerp(aim,(horizon-dy)/scale,lock));c.scale(zoom,zoom);
-   c.translate(-cx,-aim)
+   // Keep the trunk fixed on the horizontal axis. Never feed a ribbon fold
+   // or the spark's lateral drift back into the camera.
+   const zoom=1+lock*(1.02+.18*p)*clamp(w/950,.63,1);
+   const aim=lerp(840,196,p),horizon=lerp(616,411,p);
+   c.translate(0,lerp(aim,(horizon-dy)/scale,lock)-zoom*aim);
+   c.scale(zoom,zoom)
  }
  function air(c,w,m){
    const {a,p,lock,s,tone}=m;
@@ -112,11 +123,13 @@ const ascent=(()=>{
      }
      if(follow){
        // A short live trace stays visible even when the permanent band is off.
-       const run=min(p,.44/route.sweep*TAU),k=ease(p,.945,1);
+       const run=min(p,.44/route.sweep*TAU);
        const points=[];
        for(let i=0;i<88;i++){
          const f=i/87,[xx,yy]=route.at(u+(1-f)*run);
-         points.push([lerp(xx,x,k*f),lerp(yy,y,k*f)])
+         // Bend the trace into the stabilized tip without moving its tail.
+         const weight=lerp(1,glide(f,.18,1),glide(p,0,.045));
+         points.push([xx+(x-m.bx)*weight,yy+(y-m.by)*weight])
        }
        c.globalAlpha=chase*.73;
        if(run>.001)trail(c,points,tone,.58,.73,a,false);

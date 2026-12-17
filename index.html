@@ -7924,6 +7924,17 @@ function bandPath(t,s){
 // The entrance is sampled from the intro clock, so a seek, an offline render
 // and a live frame all visit the same camera position and the same branches.
 const ascent=(()=>{
+ // Time-based ramps keep scrubbing, playback and video exports in sync.
+ function glide(t,from,to){
+   const u=clamp((t-from)/(to-from));
+   return u*u*u*(10+u*(6*u-15))
+ }
+ function travel(v){
+   // Integrate a smoothstep velocity ramp at either end of a steady climb.
+   const ramp=.24,d=min(v,1-v),q=d/ramp;
+   const distance=(d<ramp?ramp*q**3*(1-q*.5):d-ramp*.5)/(1-ramp);
+   return v<.5?distance:1-distance
+ }
  function pose(a,t,design){
    const {opening:id,treeReveal:mode}=design;
    if((mode!=='rise'&&mode!=='follow')||a>=8.1)return null;
@@ -7932,47 +7943,47 @@ const ascent=(()=>{
    const end=5.69+.13*start,elapsed=a-start,duration=end-start;
    // Accelerate out of the pool, cruise freely and linger over the crown.
    const v=clamp(elapsed/duration),r=.17;
-   const p=(v<r?.5*v*v/r:v>1-r?1-r-.5*(1-v)**2/r:v-r*.5)/(1-r);
+   const p=follow?travel(v):(v<r?.5*v*v/r:v>1-r?1-r-.5*(1-v)**2/r:v-r*.5)/(1-r);
    const landing=id==='sleigh';
-   const s={...design},enter=direct?1:landing?ease(elapsed,-.16,.82):ease(elapsed,-.92,.39);
-   const release=ease(a,end-.14,end+1.54),lock=follow?enter*(1-release):0;
+   const soften=follow?glide:ease;
+   const s={...design},enter=direct?1:landing?soften(elapsed,-.16,.82):soften(elapsed,-.92,.39);
+   const release=follow?glide(a,end,end+1.9):ease(a,end-.14,end+1.54),lock=follow?enter*(1-release):0;
    const reveal=landing?ease(elapsed,-.12,.31):ease(elapsed,-.62,.18);
    const line=838-645*p+108*(1-ease(elapsed,-.27,.41))-132*ease(a,end-.2,end+.54);
    if(line>62){
      s.riseLine=line;s.unspool=p+.1*ease(a,end-.14,end+.43)
    }
-   const swing=follow?.34:.105;
-   s.lensYaw=swing*sin((p-.31)*PI*1.37)*(1-release);
-   // Let the filament slip around the crown as we ride its leading edge.
-   // Stabilising its azimuth avoids whipping the camera through six turns.
+   s.lensYaw=follow?0:.105*sin((p-.31)*PI*1.37)*(1-release);
    const u=1-p;
    if(follow){
      const {phase,sweep}=bandPath(t,s);
-     const azimuth=PI*.5+.81*cos(p*TAU*1.17+.26)*(landing?enter:1);
+     // Keep the leading spark on the near face. Only its small angular
+     // offset needs settling. Fading sweep*u would spin the whole garland.
+     const azimuth=PI*.5+.19*sin(TAU*p);
      const unwind=s.band==='silk'?TAU:0;
-     s.guide=(s.guide||0)+(azimuth-phase-sweep*u-unwind)*(1-ease(p,.84,1))
+     s.guide=(s.guide||0)-sweep*u+(azimuth-phase-unwind)*(1-glide(a,end-.42,end+1.88))
    }
    const route=bandPath(t,s),[bx,by]=route.at(u);
-   const dock=ease(p,.955,1);
-   const x=lerp(bx,0,dock),y=lerp(by,196,dock);
+   const dock=follow?glide(p,.81,1):ease(p,.955,1);
+   const x=lerp(bx,0,dock),y=follow?lerp(840,196,p):lerp(by,196,dock);
    // The prelude starts in the tree colour. Only the travelling light
    // follows the chosen garland colour as it reaches the branches.
    const bandColor=s.band==='silk'?s.silkColor:s.beam;
    const tone=follow&&s.band!=='none'&&bandColor?mix(s.tint,bandColor,ease(p,.01,.28)):s.tint;
-   return {s,a,t,p,u,end,start,direct,follow,route,lock,enter,release,reveal,x,y,tone,
+   return {s,a,t,p,u,end,start,direct,follow,route,lock,enter,release,reveal,x,y,bx,by,tone,
      clock:id==='sleigh'?a*1.31:id==='globe'?a*1.46:id==='gift'?a+1.55*max(0,a-.69)*ease(a,.69,.96):
        id==='light'?a*1.23:id==='silk'?a*1.68:a*1.16,
      size:ease(a,end-.12,end+.33),ground:ease(elapsed,-.64,.87)}
  }
  function camera(c,m,scale,dy,w){
-   const {p,lock,x,y}=m;
+   const {p,lock}=m;
    if(!lock)return;
-   const zoom=1+lock*(1.12+.48*sin(PI*p)+.29*p)*clamp(w/950,.63,1);
-   // Follow the ascent but filter out the motion of individual folds.
-   const aim=lerp(840-644*p,y,.24),cx=x*.69;
-   const horizon=lerp(616,411,ease(p,.05,.94));
-   c.translate((1-lock)*cx,lerp(aim,(horizon-dy)/scale,lock));c.scale(zoom,zoom);
-   c.translate(-cx,-aim)
+   // Keep the trunk fixed on the horizontal axis. Never feed a ribbon fold
+   // or the spark's lateral drift back into the camera.
+   const zoom=1+lock*(1.02+.18*p)*clamp(w/950,.63,1);
+   const aim=lerp(840,196,p),horizon=lerp(616,411,p);
+   c.translate(0,lerp(aim,(horizon-dy)/scale,lock)-zoom*aim);
+   c.scale(zoom,zoom)
  }
  function air(c,w,m){
    const {a,p,lock,s,tone}=m;
@@ -8035,11 +8046,13 @@ const ascent=(()=>{
      }
      if(follow){
        // A short live trace stays visible even when the permanent band is off.
-       const run=min(p,.44/route.sweep*TAU),k=ease(p,.945,1);
+       const run=min(p,.44/route.sweep*TAU);
        const points=[];
        for(let i=0;i<88;i++){
          const f=i/87,[xx,yy]=route.at(u+(1-f)*run);
-         points.push([lerp(xx,x,k*f),lerp(yy,y,k*f)])
+         // Bend the trace into the stabilized tip without moving its tail.
+         const weight=lerp(1,glide(f,.18,1),glide(p,0,.045));
+         points.push([xx+(x-m.bx)*weight,yy+(y-m.by)*weight])
        }
        c.globalAlpha=chase*.73;
        if(run>.001)trail(c,points,tone,.58,.73,a,false);
@@ -8807,7 +8820,10 @@ function scene(target,t,o={}){
     c.translate(0,-125);c.scale(1.15,1.15)
  }else if(small){
     c.translate(0,-148);c.scale(1.18,1.18)
- }else{c.translate(wide&&intro?dx*ease(a,5.68,7.95):dx,dy);c.scale(scale,scale)}
+ }else{
+   const pan=shot?.follow?shot.release:wide&&intro?ease(a,5.68,7.95):1;
+   c.translate(dx*pan,dy);c.scale(scale,scale)
+ }
  const insideGlobe=globe&&!shot&&a<5.42;
  if(insideGlobe){
    globeLayer(c,a,s,false);
@@ -9695,7 +9711,8 @@ function frame(ts){
  // Keep the current composition on screen while image work owns the editor.
  // Discard elapsed wall time so that closing the dialog never skips ahead.
  if(EDIT&&cutSuspended){lastRAF=0;return}
- if(!booted||busy||ts-lastRAF<30)return;
+ const tracking=opening&&playing&&S.treeReveal==='follow';
+ if(!booted||busy||ts-lastRAF<(tracking?15:30))return;
  let dt=lastRAF?min(.1,(ts-lastRAF)/1000):0;lastRAF=ts;
  if(playing&&!(holding?.a&&EDIT&&!previewing&&!live))phase+=dt;
  if(opening&&playing&&phase>=introLength()){opening=false;setControls()}
@@ -11534,7 +11551,7 @@ function startCut(){
 let method='auto',ratio='wide',inputMode='stars',movie=null,abortRender=false,finishedClip=null;
 // Keep the original control labels so the recipient can switch languages independently.
 const playerTemplate=$('#studio').outerHTML;
-const dimensions={wide:[1280,720],tall:[720,1280],square:[960,960]},FPS=24;
+const dimensions={wide:[1280,720],tall:[720,1280],square:[960,960]};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function storySeconds(minimum){
  const letters=Array.from(S.letter.trim()).reduce((n,t)=>n+(/\s/u.test(t)?0:/[\x00-\x7f]/.test(t)?.4:1),0);
@@ -11556,7 +11573,7 @@ function openStoryPreview(){
  const show=delta=>{
    pos=(pos+delta+scenes.length)%scenes.length;
    const {time,label}=scenes[pos];
-   filmFrame(frame,Math.round(time*FPS)/FPS,p);
+   filmFrame(frame,Math.round(time*p.fps)/p.fps,p);
    $('#proofName').textContent=label+(scenes.length>1?'   ·   '+(pos+1)+' / '+scenes.length:'   ·   9:16')
  };
  prev.disabled=next.disabled=scenes.length===1;
@@ -11601,7 +11618,8 @@ function filmPlan(clip=null){
    const duration=story?cardTime:4;
    slides=[{a:{type:'letter'},at:length+.25,duration}];length+=duration+1.6
  }else if(story&&method==='draw'&&!clip&&S.endLetter)length+=cardTime+1.6;
- return {intro,width,height,slides,clip,length:Math.ceil(length*FPS)/FPS,sound:$('#includeMusic').checked&&S.volume>0,song:S.song,volume:S.volume}
+ const fps=intro&&S.treeReveal==='follow'?30:24;
+ return {intro,width,height,slides,clip,fps,length:Math.ceil(length*fps)/fps,sound:$('#includeMusic').checked&&S.volume>0,song:S.song,volume:S.volume}
 }
 function filmFrame(out,t,plan){
  const {clip,slides,intro}=plan;
@@ -11730,23 +11748,24 @@ async function renderScore(plan){
 }
 async function nativeMp4(plan,frame){
  if(!window.VideoEncoder||!window.VideoFrame||!window.Mp4Muxer)return null;
- const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'realtime',framerate:FPS,bitrate:5600000,avc:{format:'avc'}};
+ const {fps}=plan;
+ const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'realtime',framerate:fps,bitrate:5600000,avc:{format:'avc'}};
  const acfg={codec:'mp4a.40.2',numberOfChannels:2,sampleRate:48000,bitrate:160000};
  if(!(await VideoEncoder.isConfigSupported(cfg)).supported)return null;
  if(plan.sound&&(!window.AudioEncoder||!(await AudioEncoder.isConfigSupported(acfg)).supported))return null;
  let muxer=new Mp4Muxer.Muxer({
-    target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cfg.width,height:cfg.height,frameRate:FPS},
+    target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cfg.width,height:cfg.height,frameRate:fps},
     ...(plan.sound?{audio:{codec:'aac',numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory',firstTimestampBehavior:'offset'
  });
  let failed=null,voice,v=new VideoEncoder({output:(chunk,meta)=>{try{muxer.addVideoChunk(chunk,meta)}catch(e){failed=e}},error:e=>failed=e});
  try{
    v.configure(cfg);
-   let N=Math.round(plan.length*FPS),prev=0;
+   let N=Math.round(plan.length*fps),prev=0;
    for(let i=0;i<N;i++){
      checkAbort();if(failed)throw failed;
-     filmFrame(frame,i/FPS,plan);
-     let f=new VideoFrame(frame,{timestamp:Math.round(i*1e6/FPS),duration:Math.round((i+1)*1e6/FPS)-Math.round(i*1e6/FPS)});
-     try{v.encode(f,{keyFrame:i%(FPS*2)===0})}finally{f.close()}
+     filmFrame(frame,i/fps,plan);
+     let f=new VideoFrame(frame,{timestamp:Math.round(i*1e6/fps),duration:Math.round((i+1)*1e6/fps)-Math.round(i*1e6/fps)});
+     try{v.encode(f,{keyFrame:i%(fps*2)===0})}finally{f.close()}
      if(performance.now()-prev>=95||i===N-1){prev=performance.now();percent(frame,(i+1)/N*.95);await wait(0)}
      while(v.encodeQueueSize>5&&!failed){checkAbort();await wait(4)}
    }
@@ -11773,7 +11792,7 @@ async function captureFallback(plan,frame){
  let mimeType=types.find(q=>MediaRecorder.isTypeSupported(q));
  if(!mimeType)throw Error('Try creating your video in desktop Chrome.')
  $('#progressText').textContent=ui('Recording in real time…');
- const stream=frame.captureStream(FPS);let audio,source,rec;
+ const stream=frame.captureStream(plan.fps);let audio,source,rec;
  try{
   if(plan.sound){
     audio=new AudioContext();await audio.resume();let dest=audio.createMediaStreamDestination(),music=await renderScore(plan);
