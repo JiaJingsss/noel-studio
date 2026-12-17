@@ -37,7 +37,7 @@ function setPlayLabels(){
  $('#music').title=ui(soundOn?'Mute':'Play music');$('#music').ariaLabel=$('#music').title
 }
 function setControls(){
- $$('[data-mode]').forEach(el=>chosen(el,el.dataset.mode===ctrl));
+ $$('[data-mode]').forEach(el=>chosen(el,!starTour.active&&el.dataset.mode===ctrl));
  $('#pause').innerHTML=icon(playing?'pause':'play');
  $('#music').innerHTML=icon(soundOn?'noise':'mute');setPlayLabels();
  $('#music').hidden=!EDIT&&!S.music;
@@ -47,9 +47,10 @@ function setControls(){
  if(EDIT&&panel==='intro')updateIntroTransport();
  const gifts=previewing&&S.items.some(a=>hasGift(a)&&charmOpacity(a)>0);
  statusText(gifts&&!opening?'Tap a glowing charm to open it':'');
- starControl.controls()
+ starControl.controls();starTour.controls()
 }
 async function switchMode(name,recording=false){
+ starTour.stop();
  const id=++modeRequest;holding=null;
  if(name==='hand'){
   if(!await startCamera()){if(id!==modeRequest)return false;name='stars'}
@@ -64,6 +65,7 @@ async function switchMode(name,recording=false){
 }
 function replay(){playIntroFrom(0)}
 function playIntroFrom(offset){
+ starTour.stop();
  if(!introLength()){tip('Choose an opening first.');return}
  overlay=null;starControl.reset();resetHand();opening=true;phase=offset;playing=true;
  setControls();if(soundOn)playTune(true,offset)
@@ -85,6 +87,7 @@ function screenPoint(e){
 }
 function pointerEvents(){
  canvas.onpointerdown=e=>{
+  if(starTour.active){starTour.stop();return}
   if(!e.isPrimary||e.button!==0||live&&!live.started||opening)return;
   const p=canvasPoint(e);canvas.setPointerCapture(e.pointerId);
   const stars=starControl.active(),a=stars&&starControl.scattered?null:itemAt(p);
@@ -121,9 +124,10 @@ function frame(ts){
  // Keep the current composition on screen while image work owns the editor.
  // Discard elapsed wall time so that closing the dialog never skips ahead.
  if(EDIT&&cutSuspended){lastRAF=0;return}
- const tracking=opening&&playing&&S.treeReveal==='follow';
+ const tracking=starTour.active||opening&&playing&&S.treeReveal==='follow';
  if(!booted||busy||ts-lastRAF<(tracking?15:30))return;
  let dt=lastRAF?min(.1,(ts-lastRAF)/1000):0;lastRAF=ts;
+ if(starTour.step(ts))return;
  if(playing&&!(holding?.a&&EDIT&&!previewing&&!live))phase+=dt;
  if(opening&&playing&&phase>=introLength()){opening=false;setControls()}
  if(EDIT&&panel==='intro'&&opening&&!previewing)updateIntroTransport();
@@ -134,7 +138,7 @@ function frame(ts){
  viewTime=live?.started?introLength()+time-live.start:phase;
  scene(canvas,viewTime,{edit:EDIT&&!previewing&&!opening&&!live&&!stars,intro:opening,stars,popup:overlay?.a,reveal:overlay?ease(time-overlay.at,0,.32):0,prompt:!!overlay&&!live});
 }
-function showCard(){if(!S.endLetter)return;if(overlay?.a.type==='letter')setPopup(null);else setPopup({type:'letter'})}
+function showCard(){starTour.stop();if(!S.endLetter)return;if(overlay?.a.type==='letter')setPopup(null);else setPopup({type:'letter'})}
 // Original music-box phrases, shared by playback and the rendered soundtrack.
 function bellTrack(duration,rate=48000){
  const size=Math.ceil(duration*rate),pcm=new Float32Array(size);
@@ -175,16 +179,20 @@ async function init(){
   else {opening=!!introLength();phase=opening?0:9;playing=true}
   $$('[data-mode]').forEach(b=>b.onclick=()=>switchMode(b.dataset.mode));
   $('#read').onclick=showCard;$('#back').onclick=()=>preview(false);
-  $('#pause').onclick=()=>{playing=!playing;setControls()};
-  $('#music').onclick=()=>playTune(!soundOn);
+  $('#starDemo').onclick=()=>starTour.active?starTour.stop():starTour.start();
+  $('#pause').onclick=()=>{if(starTour.active)return starTour.pause();playing=!playing;setControls()};
+  $('#music').onclick=()=>playTune(!soundOn,starTour.active?phase:0);
   $('#replay').onclick=replay;
   $('#stopCam').onclick=()=>switchMode(live?'stars':'auto',!!live);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog[open]')){
-    if(overlay)setPopup(null);else if(live)cancelCapture();else if(starControl.active())switchMode('auto');else if(previewing&&EDIT)preview(false)
+    if(starTour.active)starTour.stop();else if(overlay)setPopup(null);else if(live)cancelCapture();else if(starControl.active())switchMode('auto');else if(previewing&&EDIT)preview(false)
   }});
   starControl.init();pointerEvents();setControls();new ResizeObserver(repaintSize).observe($('#screen'));repaintSize();
   $('#loading').hidden=true;booted=true;
-  if(!EDIT)requestAnimationFrame(frame)
+  if(!EDIT){
+    if(document.body.hasAttribute('data-tour'))starTour.start(false);
+    requestAnimationFrame(frame)
+  }
  }catch(e){($('#welcomeLoading')||$('#loading')).textContent=ui('Please open this file in a recent version of Chrome.');console.error(e.stack)}
 }
 

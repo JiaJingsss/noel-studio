@@ -15,3 +15,7 @@ Thumbs.db
 *.webm
 *.zip
 Noel-Interactive-Card*.html
+
+# Local soundtrack files for the hosted edition
+/assets/music-yuanYuChou.mp3
+/assets/music-brokenHeart.mp3

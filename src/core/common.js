@@ -64,12 +64,13 @@ function pineSet(){
    return {uid:i+1,id,x,y,size,colorSlot,angle,depth,sat:96,lit:0,opacity:100,material:'enamel',type:'none',text:''}
  })
 }
+const siteMusic=EDIT&&$('#songs').dataset.featured==='on';
 const fresh=()=>({
- song:'box',volume:80,charmColor:'',...winterPine,topColor:'',topMaterial:'',silkColor:'#cf2438',particleTrack:'single',
+ song:siteMusic?'yuanYuChou':'box',volume:80,charmColor:'',...winterPine,topColor:'',topMaterial:'',silkColor:'#cf2438',particleTrack:'single',
  spin:45,amount:82,snow:48,spark:78,bandPower:74,silkWidth:100,drape:68,opening:'gift',box:'auto',introRate:1,introMagic:70,
  treeReveal:'classic',fireworks:'off',base:'auto',baseSize:100,
  title:'Merry Christmas',note:'',font:0,zhFont:'Marker',ink:'',fontSize:100,recipient:'Dear friend,',letter:'My favorite part of this year?\nAll the little moments I got\nto spend with you.',signed:'With love',music:true,autoShow:true,endLetter:true,
- items:[],spares:[],charmDensity:100,charmScale:100
+ items:[],spares:[],charmDensity:100,charmScale:100,starSequence:true,starDust:100
 });
 let S=EDIT?fresh():JSON.parse($('#design').textContent);
 let canvas=$('#view'),ctrl='auto',selected=0,playing=true,track=null,soundOn=false,phase=9,opening=false,openTime=0,panel='tree',overlay=null,gesture=null,busy=false,live=null,booted=false,previewing=!EDIT;

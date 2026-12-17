@@ -288,6 +288,7 @@ function syncUI(){
  refreshCounts();
  $('#satinSettings').hidden=S.kind!==2;
  for(let k of ['bandPower','spin','amount','spark','snow','fontSize','silkWidth','drape','introMagic','baseSize'])setSlider($('#'+k),S[k]);
+ setSlider($('#starDust'),S.starDust??100);
  $('#endLetter').checked=S.endLetter;$('#letterPanel').hidden=!S.endLetter;
  updateIntroUI();
  $('#resetInk').disabled=!S.ink;$('#resetBeam').disabled=!S[beamKey()];

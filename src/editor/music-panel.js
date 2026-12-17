@@ -1,4 +1,8 @@
-const songBook={
+const featuredSongs=siteMusic?{
+ yuanYuChou:['愿与愁','Default soundtrack','letter','#e4bcff',2.12,650,485],
+ brokenHeart:['broken heart','Default soundtrack','heart','#ff97b9',2.12,650,488],
+}:{};
+const originalSongs={
  box:['First Snow','Music box','gift','#ffb7db',.46,320,519],
  window:['Window Light','Felt piano','moon','#ffb069',2.1,643,487],
  waltz:['Winter Waltz','Strings & celesta','silk','#ff9bc7',2.21,708,505],
@@ -6,6 +10,7 @@ const songBook={
  tides:['Starlit Tide','Harp & glass bells','snow','#a6dfff',2.1,615,488],
  sleigh:['Sleigh Parade','Flute & sleigh bells','globe','#85deb7',1.8,691,485]
 };
+const songBook={...featuredSongs,...originalSongs};
 const userSongs=new Map();
 function songTitle(id){return userSongs.has(id)?userSongs.get(id):ui(songBook[id][0])}
 function syncMusicButtons(){
@@ -19,7 +24,7 @@ function syncMusicButtons(){
  }
 }
 function syncMusicSettings(){
- const custom=userSongs.has(S.song);
+ const custom=userSongs.has(S.song)||Object.hasOwn(featuredSongs,S.song);
  $('#musicEnabled').checked=$('#includeMusic').checked=S.music;
  $('#exportSongRow').hidden=!S.music;
  $('#exportAudioNotice').hidden=$('#audioNotice').hidden=!(S.music&&custom);
@@ -46,7 +51,8 @@ function makeScoreRow(id){
   return b
  }
  const [, ,opening,tint,t,r,y]=songBook[id],canvas=buf(150,150);
- stillTile('song'+Object.keys(songBook).indexOf(id),canvas,()=>{
+ const cover=Object.hasOwn(featuredSongs,id)?id:'song'+Object.keys(originalSongs).indexOf(id);
+ stillTile(cover,canvas,()=>{
    const poster=buf(520,520);
    scene(poster,t,{intro:true,s:{...fresh(),tint,opening}});
    const c=canvas.getContext('2d');

@@ -60,6 +60,7 @@
  </div>
  <div class="bar" id="playTools">
   <button class="round" id="pause" aria-label="Pause" title="Pause" data-ic="pause"></button><b class="sep"></b>
+  <button id="starDemo" type="button" title="Starfield demo" aria-label="Starfield demo" data-ic="film"><span>Demo</span></button>
   <button data-mode="auto" aria-pressed="true" data-ic="spin">Orbit</button><button data-mode="stars" data-ic="sparkle">Starfield</button><button data-mode="hand" data-ic="hand">Hand tracking</button>
  </div>
  <div class="status" id="interaction" hidden></div>
@@ -266,6 +267,7 @@
    <label class="range">Twinkle<input id="spark" type="range" min="0" max="100"><output></output></label>
    <div class="block">
     <h2>Starfield</h2>
+    <label class="range">Fine particles<input id="starDust" type="range" min="0" max="180" step="5" value="100"><output for="starDust">100%</output></label>
     <div class="two"><button id="tryStars" class="full" data-ic="sparkle">Try without camera</button><button id="tryHand" class="full" data-ic="hand">Hand tracking</button></div>
     <p class="tip">Open your palm to scatter the tree. Move to rotate, pinch a frame to bring it closer and release to put it back. Make a fist to gather the tree.</p>
     <p class="tip">Add a photo, gift or note to a charm, or upload your own charm. The starfield uses your greeting when no memories are attached.</p>
@@ -323,6 +325,7 @@
   </div>
   <div id="autoSetup">
    <label class="switch"><span>Open hidden surprises</span><input id="autoShow" type="checkbox"></label>
+   <label class="switch" id="starSequenceRow"><span>Scatter into stars before opening</span><input id="starSequence" type="checkbox" checked></label>
    <div class="row setting"><span>Time per charm</span><select id="hold"><option value="3.5">3.5 sec</option><option value="5">5 sec</option><option value="7">7 sec</option></select></div>
   </div>
   <div id="drawSetup" hidden>
@@ -372,7 +375,7 @@
 </dialog>
 <div id="toast" hidden role="status"></div>
 <script id="media" type="application/json">@@MEDIA@@</script>
-<script id="songs" type="application/json">{}</script>
+<script id="songs" type="application/json" data-featured="@@FEATURED@@">{}</script>
 <script id="mp4">@@MUXER@@</script>
 <script id="core">@@CORE@@</script>
 <script id="editor">@@EDITOR@@</script><script>init()</script>

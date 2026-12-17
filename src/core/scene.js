@@ -597,7 +597,30 @@ const storyType=(()=>{
    if(prompt)textFit(c,ui('Tap to return'),0,-y+32,22,min(330,iw),3,'#fff2f5');
    c.restore()
  }
- return {heading,revealCard}
+ function dedication(c,w,s,k){
+   const face=cardFace(s),width=min(w*.88,650),inner=width*.875;
+   c.save();c.globalAlpha*=k;
+   const {to,body,from}=memo('dedication',[w,s.recipient,s.letter,s.signed,face],()=>({
+     to:fit(c,face,s.recipient,inner,45,27,22),
+     body:fit(c,face,s.letter,inner,119,25),
+     from:fit(c,face,s.signed,inner,44,26,21)
+   }));
+   const height=clamp(to.height+body.height+from.height+81,183,267);
+   const x=-width/2,y=-height/2,ink=s.ink||'#fff6ed';
+   c.translate(0,765+(1-k)*26);
+   const wash=c.createLinearGradient(0,y,0,-y);
+   wash.addColorStop(0,mix('#100e21',s.tint,.15));wash.addColorStop(1,'#110d1c');
+   c.shadowColor=rgba(s.tint,.42);c.shadowBlur=22;
+   softRect(c,x,y,width,height,18,wash,rgba(s.tint,.76));c.shadowBlur=0;
+   softRect(c,x+7,y+7,width-14,height-14,14,null,rgba(s.tint,.28));
+   for(const side of [-1,1])flare(c,side*(width/2-21),y+22,6.4,'#ffe4b8');
+   c.fillStyle=ink;
+   write(c,to,-inner*.5+9,y+24,'left');
+   write(c,body,0,(to.height-from.height-body.height)*.5);
+   write(c,from,inner*.5-9,-y-24-from.height,'right');
+   c.restore()
+ }
+ return {heading,revealCard,dedication}
 })();
 
 function typography(c,t,s,wide,w,fade,cardShown){
@@ -701,13 +724,14 @@ function scene(target,t,o={}){
  if(focus)s={...s,guide:clamp(focus.x*.005+(focus.y-522)*.002,-3,3)*(o.motion.fade??1)};
  c.setTransform(target.height/1000,0,0,target.height/1000,target.width*.5,0);
  const {wide,scale,dx,dy}=layout(w);
+ const invitation=wide?0:o.invitation||0;
  const small=!!o.thumb;
  const intro=o.intro&&s.opening!=='none',a=intro?t*s.introRate:10;
  const stars=!intro&&o.stars?.spread>0?o.stars:null;
  const spread=stars?.spread??0,crown=1-ease(spread,.02,.81),original=s;
  const lens=stars?starField.camera(w,spread):null,span=stars?w/lens.scale:0;
  const bodies=stars?starField.populate(t,s,stars,span):null;
- if(stars)s={...s,items:[],guide:stars.turn*.83*spread};
+ if(stars)s={...s,items:[],guide:stars.turn*.83*spread,snow:s.snow*(1-.84*spread)};
  const shot=intro?ascent.pose(a,t,s):null;
  if(shot)s=shot.s;
  const direct=intro&&s.opening==='direct';
@@ -731,7 +755,9 @@ function scene(target,t,o={}){
     c.translate(0,-148);c.scale(1.18,1.18)
  }else{
    const pan=shot?.follow?shot.release:wide&&intro?ease(a,5.68,7.95):1;
-   c.translate(dx*pan,dy);c.scale(scale,scale)
+   const mini=min(scale,.565);
+   const k=lerp(scale,mini,invitation);
+   c.translate(dx*pan,lerp(dy,424-500*mini,invitation));c.scale(k,k)
  }
  const insideGlobe=globe&&!shot&&a<5.42;
  if(insideGlobe){
@@ -739,7 +765,7 @@ function scene(target,t,o={}){
    const {push,cy}=globePose(a),z=lerp(.393,1,push);
    c.save();c.translate(0,lerp(cy+4,514,push));c.scale(z,z);c.translate(0,-514)
  }
- const floorFade=stars&&s.base==='gifts'?1-ease(spread,0,.24):shot?shot.ground:globe?1:direct?ease(a,.1,2.12):flight?ease(a,4.25,6.67):s.base&&s.base!=='auto'?ease(a,3.47,6.21):ease(a,.51,3.45);
+ const floorFade=stars?1-ease(spread,0,s.base==='gifts'?.24:.77):shot?shot.ground:globe?1:direct?ease(a,.1,2.12):flight?ease(a,4.25,6.67):s.base&&s.base!=='auto'?ease(a,3.47,6.21):ease(a,.51,3.45);
  const groundWidth=small||o.showcase?Infinity:w/scale;
  const clock=shot?shot.clock:a;
  if(shot){
@@ -758,10 +784,10 @@ function scene(target,t,o={}){
    else if(intro&&!globe&&!direct)openingFX(c,a,s)
  }
  const alpha=s.kind===0?show*crown:shot||stars?0:show*(1-transition);
- if(alpha>.002||transition>.002||stars){
+ if(alpha>.002||transition>.002||stars&&spread<.99){
    c.save();c.globalCompositeOperation='lighter';
-   light(c,0,611,370,s.tint,show*.14*(shot?ease(shot.p,0,.72):1),440);c.restore();
-   const band=shot?shot.p:globe?1:ease(a,flight?5.76:5.3,7.12),appear=shot||globe?1:ease(a,6.1,7.15);
+   light(c,0,611,370,s.tint,crown*show*.14*(shot?ease(shot.p,0,.72):1),440);c.restore();
+   const band=stars?1-ease(spread,.07,.85):shot?shot.p:globe?1:ease(a,flight?5.76:5.3,7.12),appear=shot||globe?1:ease(a,6.1,7.15);
    const trailVisible=s.kind!==1||s.band==='silk';
    if(trailVisible)ribbonLight(c,t,s,band,true);
    if(alpha>.002){
@@ -781,11 +807,7 @@ function scene(target,t,o={}){
    }
    if(!small&&s.kind!==1)drawDecos(c,t,s,appear,false,1);
    if(trailVisible)ribbonLight(c,t,s,band,false);
-   if(stars&&!trailVisible&&s.band!=='none'){
-     c.save();c.globalAlpha=1-crown;
-     lightOrbit(c,t,s,1,true);lightOrbit(c,t,s,1,false);c.restore()
-   }
-   topPiece(c,t,s,shot?shot.size:globe?1:ease(a,6.03,6.8));
+   topPiece(c,t,s,stars?1-ease(spread,.15,.92):shot?shot.size:globe?1:ease(a,6.03,6.8));
    if(!small&&s.kind!==1)drawDecos(c,t,s,appear,!!o.edit,2);
  }
  treeGround(c,t,s,true,small,floorFade,groundWidth);
@@ -799,6 +821,11 @@ function scene(target,t,o={}){
  c.restore();
  if(shot)ascent.air(c,w,shot);
  if(!small){falling(c,w,s,t);if(!o.showcase)typography(c,t,s,wide,w,head*(wide&&o.popup?1-(o.reveal??1):1),false)}
+ if(bodies?.held){
+   c.save();c.translate(lens.dx,lens.dy);c.scale(lens.scale,lens.scale);
+   starField.foreground(c,t,original,span,bodies.held);c.restore()
+ }
+ if(invitation>.001)storyType.dedication(c,w,s,invitation);
  if(o.popup)reveal(c,w,s,o.popup,o.reveal??1,o.prompt);
  c.setTransform(1,0,0,1,0,0)
 }

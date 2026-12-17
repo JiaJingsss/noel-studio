@@ -11,13 +11,18 @@ function storySeconds(minimum){
 // no gestures yet, so only its opening composition and final card can be shown.
 function openStoryPreview(){
  const manual=method==='draw',p=filmPlan(manual?{length:+$('#limit').value,events:[],stars:[]}:null);
- const scenes=[{time:p.intro+1.35,label:ui('Greeting')}];
+ const scenes=[{time:p.intro+1.05,label:ui('Greeting')}];
+ if(p.tour){
+   if(p.tour.letter)scenes.push({time:p.tour.showAt+1,label:ui('Your letter')});
+   scenes.push({time:p.tour.driftAt+1.1,label:ui('Starfield')})
+ }
  if(!manual||S.endLetter){
    for(const item of p.slides)scenes.push({
      time:item.at+item.duration/2,
      label:item.a.type==='letter'?ui('Final letter'):ui('Surprise')
    })
  }
+ if(p.tour)scenes.push({time:p.tour.gatherAt+1.42,label:ui('Gather the tree')});
  const modal=$('#filmProof'),frame=$('#proofFrame'),prev=$('#proofPrevious'),next=$('#proofNext');
  let pos=0;
  const show=delta=>{
@@ -60,6 +65,12 @@ function filmPlan(clip=null){
  let intro=introLength(),[width,height]=dimensions[ratio],duration=+$('#hold').value,wide=ratio==='wide';
  const story=ratio==='tall',autoTime=max(duration,4.25);
  const cardTime=story?(Number($('#letterTime').value)||storySeconds(method==='draw'||clip?4.25:autoTime)):autoTime;
+ if(!clip&&method==='auto'&&$('#autoShow').checked&&$('#starSequence').checked){
+   const tour=starTour.plan(intro,duration,story?cardTime:storySeconds(autoTime));
+   const fps=30;
+   return {intro,width,height,tour,slides:tour.slides,clip:null,fps,length:Math.ceil(tour.length*fps)/fps,
+     sound:$('#includeMusic').checked&&S.volume>0,song:S.song,volume:S.volume}
+ }
  let surprises=$('#autoShow').checked?S.items.filter(hasGift):[];
  let slides=surprises.map((a,i)=>({a,at:intro+2.6+i*(duration+.65),duration}));
  if(S.endLetter&&!wide)slides.push({a:{type:'letter'},at:intro+2.6+slides.length*(duration+.65),duration:cardTime});
@@ -72,6 +83,7 @@ function filmPlan(clip=null){
  return {intro,width,height,slides,clip,fps,length:Math.ceil(length*fps)/fps,sound:$('#includeMusic').checked&&S.volume>0,song:S.song,volume:S.volume}
 }
 function filmFrame(out,t,plan){
+ if(plan.tour)return starTour.render(out,t,plan.tour,true);
  const {clip,slides,intro}=plan;
  let motion,stars,visible,alpha=1,u=t-intro;
  if(clip&&u>=0&&u<clip.length){
@@ -101,6 +113,7 @@ function outState(step){
 function updatePlan(){
  for(let [key,val] of [['ratio',ratio],['record',method],['control',inputMode]])$$('[data-'+key+']').forEach(b=>chosen(b,b.dataset[key]===val));
  $('#autoSetup').hidden=method!=='auto';$('#drawSetup').hidden=method==='auto';
+ $('#starSequenceRow').hidden=!$('#autoShow').checked;
  $('#storyControls').hidden=ratio!=='tall';
  $('#letterTimeRow').hidden=!S.endLetter;
  const seconds=storySeconds(method==='draw'?4.25:max(4.25,+$('#hold').value));
@@ -141,6 +154,7 @@ function showIssue(msg){
  $('#err').textContent=ui(msg);$('#err').hidden=false
 }
 function openOutput(){
+ $('#starSequence').checked=S.starSequence!==false;
  syncMusicSettings();
  method='auto';inputMode=ctrl==='hand'?'hand':'stars';$('#includeMusic').checked=S.music;$('#autoShow').checked=S.autoShow;
  overlay=null;playTune(false);switchMode('auto');outState('settings');updatePlan();$('#output').showModal()
@@ -198,17 +212,57 @@ async function renderScore(plan){
 }
 async function nativeMp4(plan,frame){
  if(!window.VideoEncoder||!window.VideoFrame||!window.Mp4Muxer)return null;
- const {fps}=plan;
- const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'realtime',framerate:fps,bitrate:5600000,avc:{format:'avc'}};
+ // Offline frames must never be dropped to keep up with a wall clock.
+ const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'quality',framerate:plan.fps,bitrate:5600000,avc:{format:'avc'}};
  const acfg={codec:'mp4a.40.2',numberOfChannels:2,sampleRate:48000,bitrate:160000};
- if(!(await VideoEncoder.isConfigSupported(cfg)).supported)return null;
  if(plan.sound&&(!window.AudioEncoder||!(await AudioEncoder.isConfigSupported(acfg)).supported))return null;
+ // A busy or unavailable hardware encoder needn't force a real-time recording.
+ for(const hardwareAcceleration of ['no-preference','prefer-software']){
+   checkAbort();
+   const video={...cfg,hardwareAcceleration};
+   try{
+     if((await VideoEncoder.isConfigSupported(video)).supported)return await encodeFilm(plan,frame,video,acfg)
+   }catch(error){
+     checkAbort();console.warn('MP4 encoding failed',hardwareAcceleration,error);
+     if(error.audioFailure)break
+   }
+ }
+ return null
+}
+async function encodeFilm(plan,frame,cfg,acfg){
+ const {fps}=plan;
  let muxer=new Mp4Muxer.Muxer({
     target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:cfg.width,height:cfg.height,frameRate:fps},
     ...(plan.sound?{audio:{codec:'aac',numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory',firstTimestampBehavior:'offset'
  });
- let failed=null,voice,v=new VideoEncoder({output:(chunk,meta)=>{try{muxer.addVideoChunk(chunk,meta)}catch(e){failed=e}},error:e=>failed=e});
+ let failed=null,voice,framesWritten=0,audioStart;
+ const v=new VideoEncoder({output:(chunk,meta)=>{
+   if(failed)return;
+   try{muxer.addVideoChunk(chunk,meta);framesWritten++}catch(e){failed=e}
+ },error:e=>failed=e});
  try{
+   // Check AAC before spending time rendering the whole scene. Some encoders
+   // include a negative priming timestamp, which the MP4 writer rejects.
+   if(plan.sound)try{
+     $('#progressText').textContent=ui('Adding music…');await wait(1);
+     voice=new AudioEncoder({output:(chunk,meta)=>{
+       audioStart??=chunk.timestamp;
+       try{muxer.addAudioChunk(chunk,meta,chunk.timestamp-audioStart)}catch(e){failed=e}
+     },error:e=>failed=e});
+     voice.configure(acfg);const samples=await renderScore(plan),left=samples.getChannelData(0),right=samples.getChannelData(1);
+     for(let i=0;i<samples.length;i+=1024){
+        checkAbort();if(failed)throw failed;
+        const frames=min(1024,samples.length-i),data=new Float32Array(frames*2);
+        data.set(left.subarray(i,i+frames));data.set(right.subarray(i,i+frames),frames);
+        let ad=new AudioData({format:'f32-planar',timestamp:Math.round(i*1e6/48000),numberOfChannels:2,numberOfFrames:frames,sampleRate:48000,data});
+        try{voice.encode(ad)}finally{ad.close()}
+        while(voice.encodeQueueSize>32&&!failed){checkAbort();await wait(4)}
+     }
+     await voice.flush();if(failed)throw failed;
+     if(audioStart==null)throw Error('Missing audio');
+     voice.close()
+   }catch(e){throw Object.assign(new Error(e.message),{audioFailure:true})}
+   checkAbort();$('#progressText').textContent=ui('Rendering…');
    v.configure(cfg);
    let N=Math.round(plan.length*fps),prev=0;
    for(let i=0;i<N;i++){
@@ -216,33 +270,86 @@ async function nativeMp4(plan,frame){
      filmFrame(frame,i/fps,plan);
      let f=new VideoFrame(frame,{timestamp:Math.round(i*1e6/fps),duration:Math.round((i+1)*1e6/fps)-Math.round(i*1e6/fps)});
      try{v.encode(f,{keyFrame:i%(fps*2)===0})}finally{f.close()}
-     if(performance.now()-prev>=95||i===N-1){prev=performance.now();percent(frame,(i+1)/N*.95);await wait(0)}
+     if(performance.now()-prev>=95||i===N-1){prev=performance.now();percent(frame,(i+1)/N*.99);await wait(0)}
      while(v.encodeQueueSize>5&&!failed){checkAbort();await wait(4)}
    }
    await v.flush();checkAbort();if(failed)throw failed;
-   if(plan.sound){
-     $('#progressText').textContent=ui('Adding music…');await wait(1);
-     voice=new AudioEncoder({output:(chunk,meta)=>{try{muxer.addAudioChunk(chunk,meta)}catch(e){failed=e}},error:e=>failed=e});
-     voice.configure(acfg);const samples=await renderScore(plan),left=samples.getChannelData(0),right=samples.getChannelData(1);
-     for(let i=0;i<samples.length;i+=1024){
-        checkAbort();if(failed)throw failed;
-        const frames=min(1024,samples.length-i),data=new Float32Array(frames*2);
-        data.set(left.subarray(i,i+frames));data.set(right.subarray(i,i+frames),frames);
-        let ad=new AudioData({format:'f32-planar',timestamp:Math.round(i*1e6/48000),numberOfChannels:2,numberOfFrames:frames,sampleRate:48000,data});
-        voice.encode(ad);ad.close();if(voice.encodeQueueSize>32)await wait(2)
-     }
-     await voice.flush();if(failed)throw failed
-   }
+   if(framesWritten!==N)throw Error('Incomplete video frames');
    muxer.finalize();return new Blob([muxer.target.buffer],{type:'video/mp4'})
  }finally{if(v.state!=='closed')v.close();if(voice&&voice.state!=='closed')voice.close()}
 }
+const recordingInterrupted='Recording was interrupted. Keep this window visible and try again.';
+const incompleteVideo='Video frames are missing. Please export again in desktop Chrome.';
+// A playable MediaRecorder file can contain a full soundtrack but only one
+// video sample. Inspect the decoded pictures, not the combined duration alone.
+async function verifyRecording(blob,plan){
+ const probe=document.createElement('video'),url=URL.createObjectURL(blob);
+ const small=buf(128,72),g=small.getContext('2d',{willReadFrequently:true});
+ probe.muted=true;probe.playsInline=true;probe.preload='auto';
+ function until(event,action){
+   return new Promise((resolve,reject)=>{
+     function finish(e){
+       clearTimeout(timer);probe.removeEventListener(event,finish);probe.removeEventListener('error',finish);
+       if(e?.type===event)resolve();else reject(Error(incompleteVideo))
+     }
+     const timer=setTimeout(finish,8000);
+     probe.addEventListener(event,finish);probe.addEventListener('error',finish);
+     action()
+   })
+ }
+ function sample(){
+   g.drawImage(probe,0,0,small.width,small.height);
+   return g.getImageData(0,0,small.width,small.height).data
+ }
+ try{
+   await until('loadeddata',()=>probe.src=url);checkAbort();
+   if(!probe.videoWidth||probe.duration<plan.length-.8)throw Error(incompleteVideo);
+   const first=sample();
+   for(const t of [plan.length-.45,plan.length*.52]){
+     await until('seeked',()=>probe.currentTime=t);checkAbort();
+     if(Math.abs(probe.currentTime-t)>.6||probe.readyState<2)throw Error(incompleteVideo);
+     const later=sample();
+     if(later.some((v,i)=>v!==first[i]))return
+   }
+   throw Error(incompleteVideo)
+ }finally{
+   probe.removeAttribute('src');probe.load();URL.revokeObjectURL(url)
+ }
+}
 async function captureFallback(plan,frame){
- if(!window.MediaRecorder||!frame.captureStream)throw Error('This browser cannot render video. Try desktop Chrome.');
+ const {fps}=plan;
+ if(!window.MediaRecorder)throw Error('This browser cannot render video. Try desktop Chrome.');
  const types=plan.sound?['video/mp4;codecs=avc1.420028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/mp4','video/webm']:['video/mp4;codecs=avc1.420028','video/webm;codecs=vp9','video/webm'];
  let mimeType=types.find(q=>MediaRecorder.isTypeSupported(q));
  if(!mimeType)throw Error('Try creating your video in desktop Chrome.')
- $('#progressText').textContent=ui('Recording in real time…');
- const stream=frame.captureStream(plan.fps);let audio,source,rec;
+ $('#progressText').textContent=ui('Recording… Keep this window visible.');
+ // Feed the recorder directly, bypassing compositor-driven canvas capture.
+ // On older browsers request frames explicitly from the visible preview.
+ let stream,writer;
+ if(window.MediaStreamTrackGenerator&&window.VideoFrame){
+   try{
+     const generator=new MediaStreamTrackGenerator({kind:'video'});
+     stream=new MediaStream([generator]);writer=generator.writable.getWriter()
+   }catch{
+     stream?.getTracks().forEach(track=>track.stop());stream=null
+   }
+ }
+ if(!stream)stream=$('#progressView').captureStream?.(fps);
+ if(!stream?.getVideoTracks().length)throw Error('This browser cannot render video. Try desktop Chrome.');
+ const track=stream.getVideoTracks()[0];
+ let audio,source,rec,interrupted=document.hidden,problem;
+ const onVisibility=()=>{if(document.hidden)interrupted=true};
+ document.addEventListener('visibilitychange',onVisibility);
+ function checkRecording(){
+   checkAbort();
+   if(problem)throw problem;
+   if(interrupted||document.hidden||track.readyState!=='live')throw Error(recordingInterrupted)
+ }
+ async function submit(t){
+   if(!writer){track.requestFrame?.();return}
+   const picture=new VideoFrame(frame,{timestamp:Math.round(t*1e6)});
+   try{await writer.write(picture)}finally{picture.close()}
+ }
  try{
   if(plan.sound){
     audio=new AudioContext();await audio.resume();let dest=audio.createMediaStreamDestination(),music=await renderScore(plan);
@@ -250,15 +357,27 @@ async function captureFallback(plan,frame){
   }
   let chunks=[];rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6500000});
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  const done=new Promise((res,rej)=>{rec.onstop=res;rec.onerror=rej});
-  filmFrame(frame,0,plan);rec.start(500);if(source)source.start();const start=now();
-  while(now()-start<plan.length){
-    checkAbort();let t=now()-start;filmFrame(frame,t,plan);percent(frame,t/plan.length);
-    await new Promise(r=>requestAnimationFrame(r))
+  rec.onerror=e=>{problem=e.error||Error(incompleteVideo)};
+  const done=new Promise(res=>rec.onstop=res);
+  checkRecording();filmFrame(frame,0,plan);percent(frame,0);rec.start(500);
+  if(source)source.start();
+  const start=now();let last=0;
+  await submit(0);
+  for(;;){
+    await wait(Math.max(1,(start+last+1/fps-now())*1000));
+    checkRecording();
+    const t=now()-start;
+    if(t-last>1.5)throw Error(recordingInterrupted);
+    if(t>=plan.length)break;
+    filmFrame(frame,t,plan);percent(frame,t/plan.length);await submit(t);last=t
   }
-  rec.stop();await done;return new Blob(chunks,{type:mimeType.split(';')[0]})
+  rec.stop();await done;checkAbort();if(problem)throw problem;
+  if(interrupted)throw Error(recordingInterrupted);
+  return new Blob(chunks,{type:mimeType.split(';')[0]})
  }finally{
+   document.removeEventListener('visibilitychange',onVisibility);
    if(rec?.state==='recording')rec.stop();
+   if(writer)writer.close().catch(()=>{});
    stream.getTracks().forEach(a=>a.stop());if(audio)audio.close()
  }
 }

@@ -40,6 +40,20 @@ main{display:flex;flex:1;min-height:0}
 .bar [aria-pressed=true],.round[aria-pressed=true]{background:#60405378;color:var(--tint)}
 .bar .sep{margin:0 5px}
 .bar .ic{width:17px;height:17px}
+#starDemo{color:var(--tint)}
+#starSequenceRow{padding-left:16px}
+@container (max-width:600px){
+ #playTools .ic:not(#pause .ic){display:none}
+ #playTools button:not(.round){padding:0 8px}
+}
+@container (max-width:395px){
+ #playTools button:not(.round){padding:0 5px;font-size:11px}
+ #playTools .sep{margin:0 2px}
+}
+@container (max-width:319px){
+ #playTools button:not(.round){padding:0 3px;font-size:10px}
+ #playTools .round{width:24px}
+}
 #interaction{position:absolute;bottom:calc(clamp(15px,3.2vh,38px) + 54px);font-size:12px;border-radius:18px;color:#eeddea;pointer-events:none;padding:6px 13px;white-space:normal;text-align:center}
 .cam{position:absolute;left:20px;bottom:28px;width:139px;aspect-ratio:4/3;border-radius:12px;background:black;overflow:hidden;border:1px solid #ffffff27;z-index:2}
 .cam .round{position:absolute;top:4px;right:4px;width:24px;height:24px}

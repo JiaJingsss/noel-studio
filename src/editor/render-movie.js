@@ -8,8 +8,13 @@ async function renderMovie(clip=null){
   await studioResources.typeReady();checkAbort();
   let blob=null;
   try{blob=await nativeMp4(plan,frame)}catch(error){checkAbort();console.warn('Using capture fallback',error)}
-  if(!blob)blob=await captureFallback(plan,frame);
+  if(!blob){
+    blob=await captureFallback(plan,frame);checkAbort();
+    $('#progressText').textContent=ui('Checking video…');
+    await verifyRecording(blob,plan)
+  }
   checkAbort();if(!blob.size)throw Error('Empty video. Try a shorter recording.');
+  percent(frame,1);
   finishedClip=clip;movie=blob;
   const player=$('#player');if(player.src)URL.revokeObjectURL(player.src);
   player.src=URL.createObjectURL(blob);player.load();outState('result');
@@ -19,6 +24,7 @@ async function renderMovie(clip=null){
  finally{busy=false}
 }
 function startExport(){
+ $('#starSequence').onchange=()=>{S.starSequence=$('#starSequence').checked;updatePlan()};
  $('#checkStory').onclick=async()=>{await studioResources.typeReady();if($('#output').open&&!busy)openStoryPreview()};
  $('#letterTime').onchange=updatePlan;
  setupSavedCard();setupCounts();

@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 ASSETS = ROOT / "assets"
 INDEX = ROOT / "index.html"
+# The hosted edition can include the owner's music without adding the tracks
+# to the source repository. Never package arbitrary imported files.
+FEATURED = ("yuanYuChou", "brokenHeart")
 
 
 def read(path):
@@ -28,7 +31,7 @@ def scripts(bundle, modules):
     return "".join(read(SRC / bundle / (name + ".js")) for name in modules)
 
 
-def render():
+def render(site_music=False):
     bundles = json.loads(read(SRC / "bundles.json"))
     css = read(SRC / "styles.css")
     for font in ("Vibes", "Caveat"):
@@ -45,6 +48,7 @@ def render():
         notices,
     )
     blocks = {
+        "FEATURED": "on" if site_music else "off",
         "CSS": css,
         "NOTICES": notices,
         "MEDIA": json.dumps(media, separators=(",", ":")),
@@ -63,7 +67,7 @@ def render():
     return page.encode("utf-8")
 
 
-def asset_names():
+def asset_names(site_music=False):
     # Explicit list keeps unrelated local files out of the release ZIP.
     names = ["noel.svg", "handModel.bin", "cutModel.bin", "vision.json"]
     names.extend("music-" + song + ".mp3" for song in ("cafe", "sleigh", "tides", "waltz", "window"))
@@ -73,6 +77,9 @@ def asset_names():
             names.append(f"thumb-{kind}{palette}.webp")
     for group, count in (("bg", 3), ("cover", 4), ("kind", 4), ("song", 6)):
         names.extend(f"thumb-{group}{i}.webp" for i in range(count))
+    if site_music:
+        for key in FEATURED:
+            names.extend([f"music-{key}.mp3", f"thumb-{key}.webp"])
     return sorted(names)
 
 
@@ -90,8 +97,8 @@ def check_assets(names):
             raise ValueError("Invalid vision.wasm")
 
 
-def package(page, names):
-    out = ROOT / "dist" / "noel-studio.zip"
+def package(page, names, filename="noel-studio.zip"):
+    out = ROOT / "dist" / filename
     out.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("index.html", page)
@@ -104,6 +111,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Check the committed build without writing it")
     parser.add_argument("--zip", action="store_true", help="Package only the public website in dist/")
+    parser.add_argument("--site-music", action="store_true", help="Also build a separate hosting ZIP with the two configured local tracks")
     args = parser.parse_args()
     page = render()
     files = asset_names()
@@ -117,6 +125,10 @@ def main():
         print("Built index.html")
     if args.zip:
         package(page, files)
+    if args.site_music:
+        hosted_files = asset_names(site_music=True)
+        check_assets(hosted_files)
+        package(render(site_music=True), hosted_files, "noel-studio-music.zip")
 
 
 if __name__ == "__main__":

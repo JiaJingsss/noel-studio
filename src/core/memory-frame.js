@@ -7,7 +7,12 @@ const memoryFrame=(()=>{
    const lines=text.trim().replace(/\n{3,}/g,'\n\n').split('\n');
    const words=lines.map(line=>line.match(/(?:[\p{Script=Latin}0-9'’\-]+|\S)[，。！？、,.!?]*|\s+/gu)||[]);
    let rows,lh;
-   for(let size=max(2,limit);size>=2;size--){
+   // Preserve the sender's short lines, including their final punctuation.
+   setFont(g,64,face);
+   const short=lines.filter(l=>Array.from(l).length<=17);
+   const span=max(1,...short.map(l=>g.measureText(l).width));
+   const initial=min(limit,floor(64*w/span),floor(h/(1.43*lines.length)));
+   for(let size=max(2,initial);size>=2;size--){
      setFont(g,size,face);rows=[];lh=1.43*size;let fits=true;
      for(const parts of words){
        let row='';const start=rows.length;
@@ -20,7 +25,7 @@ const memoryFrame=(()=>{
          }else row+=part
        }
        // A short line written by the sender should stay on one line.
-       if(start<rows.length&&parts.length<=13&&size>limit*.7)fits=false;
+       if(start<rows.length&&parts.length<=17&&size>initial*.94)fits=false;
        rows.push(row.trim())
      }
      if(fits&&rows.length*lh<=h)break
@@ -62,7 +67,7 @@ const memoryFrame=(()=>{
      }
      lettering(g,text,0,0,W*.82,H*.55,floor(min(u*.132,sqrt(.42*W*H/max(3,text.length)))),face)
    }
-   const p={key,source:image,W,H,data:g.getImageData(0,0,W,H).data};
+   const p={key,source:image,W,H,canvas:g.canvas};
    // Bound the high-resolution print cache even on cards with many photos.
    prints.unshift(p);
    let full=0;
@@ -73,6 +78,11 @@ const memoryFrame=(()=>{
  // Invert the perspective of the actual front plane. Bilinear samples are
  // contiguous across the print even when it turns nearly edge-on.
  function photograph(c,tex,corners,w,h,d,px,F,cy,sy,cp,sp){
+   if(abs(sy)<.00001&&abs(sp)<.00001){
+     const [x,y]=corners[0];
+     c.drawImage(tex.canvas,x,y,corners[1][0]-x,corners[3][1]-y);return
+   }
+   tex.data??=tex.canvas.getContext('2d').getImageData(0,0,tex.W,tex.H).data;
    const x0=min(...corners.map(p=>p[0])),x1=max(...corners.map(p=>p[0]));
    const y0=min(...corners.map(p=>p[1])),y1=max(...corners.map(p=>p[1]));
    const W=Math.ceil(px*(x1-x0)),H=Math.ceil(px*(y1-y0));

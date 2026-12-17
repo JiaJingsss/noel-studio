@@ -1,5 +1,9 @@
 // Only the interface has a locale. The design, uploaded media and film are shared.
 const zhUI = {
+ 'Demo':'演示','Stop demo':'退出演示','Starfield demo':'星海 3D 环绕演示',
+ 'Scatter into stars before opening':'先进入 3D 环绕星海，再逐个展开',
+ 'Fine particles':'星海粒子',
+ 'Gather the tree':'星光聚回圣诞树','Your letter':'圣诞贺卡',
  'Preparing your offline card…':'正在准备离线贺卡，首次保存需要加载字体和手势素材…',
  'Download again':'再次下载',
  'Card ready. You can also import it on the Studio start screen.':'贺卡已生成。手机上可以回到工作室首页，选择「导入互动贺卡」打开文件。',
@@ -30,7 +34,7 @@ const zhUI = {
  'Photo clip':'相片夹','3D effect':'空间感','Branch depth':'挂入深度','In front':'枝头外侧','Inside the tree':'枝叶深处',
  'Ruby & gold':'红金珍珠','Winter wine':'冬日酒红','Jade & pearl':'翡翠珍珠',
  Music:'音乐', Soundtrack:'背景音乐','Import audio':'导入音乐',Volume:'音量',
- 'Music in video and card':'视频和贺卡配乐','Imported audio':'本地音乐',
+ 'Music in video and card':'视频和贺卡配乐','Imported audio':'本地音乐','Default soundtrack':'默认配乐',
  'First Snow':'初雪','Window Light':'窗边暖光','Felt piano':'轻柔钢琴','Winter Waltz':'冬日圆舞曲',
  'Strings & celesta':'弦乐与钢片琴','Café Noël':'圣诞咖啡馆','Jazz trio':'爵士三重奏',
  'Starlit Tide':'星光潮汐','Harp & glass bells':'竖琴与玻璃铃','Sleigh Parade':'雪橇巡游','Flute & sleigh bells':'长笛与雪橇铃',
@@ -126,7 +130,9 @@ const zhUI = {
  'Rendering…':'正在生成视频…', 'Save video':'保存视频', 'Back to settings':'返回设置', 'Start recording':'开始录制',
  'Your Christmas film':'你的圣诞视频', 'Making your film':'正在制作视频', sec:'秒', 'With intro':'含开场动画', 'No intro':'无开场动画',
  'Hand tracking is unavailable. Choose Pointer to record.':'手势控制不可用，请选择「鼠标或触屏」录制。',
- 'Adding music…':'正在添加音乐…', 'Recording in real time…':'正在实时录制…',
+ 'Adding music…':'正在添加音乐…', 'Recording… Keep this window visible.':'正在录制，请保持窗口可见。', 'Checking video…':'正在检查视频画面…',
+ 'Recording was interrupted. Keep this window visible and try again.':'画面录制中断了，请保持窗口在前台，重新生成视频。',
+ 'Video frames are missing. Please export again in desktop Chrome.':'检测到视频画面缺失，请在电脑版 Chrome 中重新生成。',
  'This browser cannot render video. Try desktop Chrome.':'当前浏览器无法生成视频，请在电脑版 Chrome 中打开。',
  'Try creating your video in desktop Chrome.':'请在电脑版 Chrome 中生成视频。', 'Empty video. Try a shorter recording.':'视频内容为空，请缩短录制时间后重试。',
  'Please try desktop Chrome.':'请在电脑版 Chrome 中重试。', 'Save MP4':'保存 MP4', 'Save WebM':'保存 WebM',
@@ -175,6 +181,7 @@ function setLanguage(lang,save){
  setPlayLabels();
  if(EDIT){updateIntroUI();syncMusicSettings()}
  if(starControl.active())starControl.controls();
+ starTour.controls();
  if(EDIT&&panel==='deco')refreshCharm();
  for(const el of $$('[data-message]'))el.textContent=ui(el.dataset.message)
 }
