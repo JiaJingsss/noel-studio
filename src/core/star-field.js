@@ -39,10 +39,10 @@ const starField=(()=>{
      // A bauble containing a wish stays a bauble until it comes forward.
      if(note&&!chosen)continue;
      const aspect=photo?clamp(photo.width/photo.height,.49,2.24):1.19;
-     const zoom=aspect>=1?min(w*.79,805,659*aspect):min(w*.955,670);
+     const zoom=aspect>=1?min(w*(photo ? .90 : .79),photo?960:805,659*aspect):min(w*.955,670);
      const arc=sin(PI*chosen);
      const direction=g.tour?g.direction||1:1;
-     const lateral=arc*direction*min(w*.197,184);
+     const lateral=arc*direction*min(w*.197,184)*(photo?1-.55*chosen*cam.portrait:1);
      const front=cos(phi);
      const f=clamp((front+1)*.5);
      const yaw=.85*sin(phi)*(.94+.06*cos(seed.a+t*.68));

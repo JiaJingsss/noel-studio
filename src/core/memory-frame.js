@@ -33,12 +33,14 @@ const memoryFrame=(()=>{
    g.textBaseline='middle';g.textAlign='center';g.fillStyle='#2b2133';
    rows.forEach((row,i)=>g.fillText(row,x,y+(i-(rows.length-1)/2)*lh,w))
  }
- function print(s,sat,image,text,w,h,caption,large){
+ function print(s,sat,image,text,w,h,caption,px){
    const face=cardFace(s);
-   const key=[face,sat,text,w,h,caption,large].join('|');
+   // Match the projected size without generating a new texture on every frame.
+   const n=px<=190?224:px<=410?512:px<=820?1024:1536;
+   const key=[face,sat,text,w,h,caption,n].join('|');
    const j=prints.findIndex(p=>p.source===image&&p.key===key);
    if(j>=0){const hit=prints.splice(j,1)[0];prints.unshift(hit);return hit}
-   const n=large?972:208,W=Math.ceil(w*n),H=Math.ceil(h*n);
+   const W=Math.ceil(w*n),H=Math.ceil(h*n);
    const g=buf(W,H).getContext('2d',{alpha:false});
    const margin=min(W,H)*.022,captionH=caption*H;
    g.fillStyle=image?'#fffefa':'#fff7e5';g.fillRect(0,0,W,H);
@@ -71,7 +73,7 @@ const memoryFrame=(()=>{
    // Bound the high-resolution print cache even on cards with many photos.
    prints.unshift(p);
    let full=0;
-   for(let i=0;i<prints.length;i++)if(max(prints[i].W,prints[i].H)>300&&++full>2){prints.splice(i,1);break}
+   for(let i=0;i<prints.length;i++)if(max(prints[i].W,prints[i].H)>512&&++full>2){prints.splice(i,1);break}
    if(prints.length>36)prints.pop();
    return p
  }
@@ -128,7 +130,7 @@ const memoryFrame=(()=>{
    const aspect=ratio/(1+add),w=min(1,aspect),h=min(1,1/aspect),d=.018;
    const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch);
    const F=3.7+80/size,vx=-sy*cp*F,vy=sp*F,vz=cy*cp*F;
-   const m=c.getTransform(),px=clamp(Math.hypot(m.a,m.b)*size,12,810);
+   const m=c.getTransform(),px=clamp(Math.hypot(m.a,m.b)*size,12,1536);
    // Fixed bezel dimensions allow every rotation and zoom to reuse the print.
    const rim=.031;
    function proj(u,v,z){
@@ -186,8 +188,18 @@ const memoryFrame=(()=>{
      poly(rect(z,rim*.58),null,'#fff9de',.003);
      if(side>0){
        const iw=w-2*rim,ih=h-2*rim;
-       const paper=print(s,photo?a.pictureSat:a.sat,image,text,iw,ih,add/(1+add),px>190);
-       photograph(c,paper,inner,iw,ih,d,px,F,cy,sy,cp,sp);
+       const facing=abs(sy)<.00001&&abs(sp)<.00001;
+       if(facing)c.imageSmoothingQuality='high';
+       if(image&&!text&&facing){
+         // Once a photo faces the camera, draw it once from its source.
+         const [left,top]=inner[0],width=inner[1][0]-left,height=inner[3][1]-top;
+         const gap=.044*min(width,height);
+         c.fillStyle='#fffefa';c.fillRect(left,top,width,height);
+         drawFit(c,image,left+width*.5,top+height*.5,width-gap,height-gap)
+       }else{
+         const paper=print(s,photo?a.pictureSat:a.sat,image,text,iw,ih,add/(1+add),px);
+         photograph(c,paper,inner,iw,ih,d,px,F,cy,sy,cp,sp)
+       }
        poly(inner,null,'#a97845',.003)
      }else{
        poly(inner,'#242439','#ffe7b4',.003);

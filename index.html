@@ -846,6 +846,7 @@ html:lang(zh-CN) #charmControls .range{grid-template-columns:4.25em minmax(0,1fr
   <button type="button" id="resumeFilm" class="button stretch" hidden>Last video</button>
   <div class="group"><button data-record="auto">Auto video</button><button data-record="draw">Record my moves</button></div>
   <div class="row sizes"><button data-ratio="wide"><i></i>Wide 16:9</button><button data-ratio="tall"><i></i>Story 9:16</button><button data-ratio="square"><i></i>Square 1:1</button></div>
+  <label class="row setting"><span>Video quality</span><select id="quality"><option value="full" selected>Full HD</option><option value="compact">Compact</option></select></label>
   <div id="storyControls" hidden>
    <button class="button" id="checkStory" data-ic="eye">Preview 9:16</button>
    <label class="row setting" id="letterTimeRow"><span>Letter duration</span><select id="letterTime"><option value="0">Auto</option><option value="4.25">4.25 sec</option><option value="6">6 sec</option><option value="8">8 sec</option><option value="12">12 sec</option><option value="16">16 sec</option><option value="20">20 sec</option><option value="25">25 sec</option></select></label>
@@ -3935,7 +3936,10 @@ function download(blob,name){
 function drawFit(c,im,x,y,w,h){
  if(!im)return;
  let s=min(w/im.width,h/im.height);
- c.drawImage(im,x-im.width*s/2,y-im.height*s/2,im.width*s,im.height*s)
+ const quality=c.imageSmoothingQuality;
+ c.imageSmoothingQuality='high';
+ c.drawImage(im,x-im.width*s/2,y-im.height*s/2,im.width*s,im.height*s);
+ c.imageSmoothingQuality=quality
 }
 function setFont(c,n,f){c.font=n+'px '+(typeof f==='string'?f:fonts[f]+','+zhFallback)}
 function textFit(c,text,x,y,size,w,font,col,align='center',height=size*1.4){
@@ -3964,6 +3968,7 @@ const zhUI = {
  'Demo':'演示','Stop demo':'退出演示','Starfield demo':'星海 3D 环绕演示',
  'Scatter into stars before opening':'先进入 3D 环绕星海，再逐个展开',
  'Fine particles':'星海粒子',
+ 'Video quality':'视频清晰度','Full HD':'全高清','Compact':'小文件',
  'Gather the tree':'星光聚回圣诞树','Your letter':'圣诞贺卡',
  'Preparing your offline card…':'正在准备离线贺卡，首次保存需要加载字体和手势素材…',
  'Download again':'再次下载',
@@ -9184,12 +9189,14 @@ const memoryFrame=(()=>{
    g.textBaseline='middle';g.textAlign='center';g.fillStyle='#2b2133';
    rows.forEach((row,i)=>g.fillText(row,x,y+(i-(rows.length-1)/2)*lh,w))
  }
- function print(s,sat,image,text,w,h,caption,large){
+ function print(s,sat,image,text,w,h,caption,px){
    const face=cardFace(s);
-   const key=[face,sat,text,w,h,caption,large].join('|');
+   // Match the projected size without generating a new texture on every frame.
+   const n=px<=190?224:px<=410?512:px<=820?1024:1536;
+   const key=[face,sat,text,w,h,caption,n].join('|');
    const j=prints.findIndex(p=>p.source===image&&p.key===key);
    if(j>=0){const hit=prints.splice(j,1)[0];prints.unshift(hit);return hit}
-   const n=large?972:208,W=Math.ceil(w*n),H=Math.ceil(h*n);
+   const W=Math.ceil(w*n),H=Math.ceil(h*n);
    const g=buf(W,H).getContext('2d',{alpha:false});
    const margin=min(W,H)*.022,captionH=caption*H;
    g.fillStyle=image?'#fffefa':'#fff7e5';g.fillRect(0,0,W,H);
@@ -9222,7 +9229,7 @@ const memoryFrame=(()=>{
    // Bound the high-resolution print cache even on cards with many photos.
    prints.unshift(p);
    let full=0;
-   for(let i=0;i<prints.length;i++)if(max(prints[i].W,prints[i].H)>300&&++full>2){prints.splice(i,1);break}
+   for(let i=0;i<prints.length;i++)if(max(prints[i].W,prints[i].H)>512&&++full>2){prints.splice(i,1);break}
    if(prints.length>36)prints.pop();
    return p
  }
@@ -9279,7 +9286,7 @@ const memoryFrame=(()=>{
    const aspect=ratio/(1+add),w=min(1,aspect),h=min(1,1/aspect),d=.018;
    const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch);
    const F=3.7+80/size,vx=-sy*cp*F,vy=sp*F,vz=cy*cp*F;
-   const m=c.getTransform(),px=clamp(Math.hypot(m.a,m.b)*size,12,810);
+   const m=c.getTransform(),px=clamp(Math.hypot(m.a,m.b)*size,12,1536);
    // Fixed bezel dimensions allow every rotation and zoom to reuse the print.
    const rim=.031;
    function proj(u,v,z){
@@ -9337,8 +9344,18 @@ const memoryFrame=(()=>{
      poly(rect(z,rim*.58),null,'#fff9de',.003);
      if(side>0){
        const iw=w-2*rim,ih=h-2*rim;
-       const paper=print(s,photo?a.pictureSat:a.sat,image,text,iw,ih,add/(1+add),px>190);
-       photograph(c,paper,inner,iw,ih,d,px,F,cy,sy,cp,sp);
+       const facing=abs(sy)<.00001&&abs(sp)<.00001;
+       if(facing)c.imageSmoothingQuality='high';
+       if(image&&!text&&facing){
+         // Once a photo faces the camera, draw it once from its source.
+         const [left,top]=inner[0],width=inner[1][0]-left,height=inner[3][1]-top;
+         const gap=.044*min(width,height);
+         c.fillStyle='#fffefa';c.fillRect(left,top,width,height);
+         drawFit(c,image,left+width*.5,top+height*.5,width-gap,height-gap)
+       }else{
+         const paper=print(s,photo?a.pictureSat:a.sat,image,text,iw,ih,add/(1+add),px);
+         photograph(c,paper,inner,iw,ih,d,px,F,cy,sy,cp,sp)
+       }
        poly(inner,null,'#a97845',.003)
      }else{
        poly(inner,'#242439','#ffe7b4',.003);
@@ -9407,10 +9424,10 @@ const starField=(()=>{
      // A bauble containing a wish stays a bauble until it comes forward.
      if(note&&!chosen)continue;
      const aspect=photo?clamp(photo.width/photo.height,.49,2.24):1.19;
-     const zoom=aspect>=1?min(w*.79,805,659*aspect):min(w*.955,670);
+     const zoom=aspect>=1?min(w*(photo ? .90 : .79),photo?960:805,659*aspect):min(w*.955,670);
      const arc=sin(PI*chosen);
      const direction=g.tour?g.direction||1:1;
-     const lateral=arc*direction*min(w*.197,184);
+     const lateral=arc*direction*min(w*.197,184)*(photo?1-.55*chosen*cam.portrait:1);
      const front=cos(phi);
      const f=clamp((front+1)*.5);
      const yaw=.85*sin(phi)*(.94+.06*cos(seed.a+t*.68));
@@ -11857,7 +11874,17 @@ function startCut(){
 let method='auto',ratio='wide',inputMode='stars',movie=null,abortRender=false,finishedClip=null;
 // Keep the original control labels so the recipient can switch languages independently.
 const playerTemplate=$('#studio').outerHTML;
-const dimensions={wide:[1280,720],tall:[720,1280],square:[960,960]};
+const dimensions={wide:[1920,1080],tall:[1080,1920],square:[1440,1440]};
+const compactDimensions={wide:[1280,720],tall:[720,1280],square:[960,960]};
+function videoRate(plan){
+ return plan.width*plan.height>=1920*1080?16000000:7400000
+}
+function qualityOptions(){
+ const [full,compact]=$('#quality').options;
+ const px=table=>min(...table[ratio])+(ratio==='square'?' px':'p');
+ full.textContent=ui('Full HD')+' · '+px(dimensions);
+ compact.textContent=ui('Compact')+' · '+px(compactDimensions)
+}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function storySeconds(minimum){
  const letters=Array.from(S.letter.trim()).reduce((n,t)=>n+(/\s/u.test(t)?0:/[\x00-\x7f]/.test(t)?.4:1),0);
@@ -11880,6 +11907,7 @@ function openStoryPreview(){
  }
  if(p.tour)scenes.push({time:p.tour.gatherAt+1.42,label:ui('Gather the tree')});
  const modal=$('#filmProof'),frame=$('#proofFrame'),prev=$('#proofPrevious'),next=$('#proofNext');
+ frame.width=p.width;frame.height=p.height;
  let pos=0;
  const show=delta=>{
    pos=(pos+delta+scenes.length)%scenes.length;
@@ -11918,7 +11946,8 @@ function setupCounts(){
 }
 
 function filmPlan(clip=null){
- let intro=introLength(),[width,height]=dimensions[ratio],duration=+$('#hold').value,wide=ratio==='wide';
+ const sizes=$('#quality').value==='compact'?compactDimensions:dimensions;
+ let intro=introLength(),[width,height]=sizes[ratio],duration=+$('#hold').value,wide=ratio==='wide';
  const story=ratio==='tall',autoTime=max(duration,4.25);
  const cardTime=story?(Number($('#letterTime').value)||storySeconds(method==='draw'||clip?4.25:autoTime)):autoTime;
  if(!clip&&method==='auto'&&$('#autoShow').checked&&$('#starSequence').checked){
@@ -11967,6 +11996,7 @@ function outState(step){
  $('#output .close').hidden=step==='progress';$('#err').hidden=true;$('#output').scrollTop=0;
 }
 function updatePlan(){
+ qualityOptions();
  for(let [key,val] of [['ratio',ratio],['record',method],['control',inputMode]])$$('[data-'+key+']').forEach(b=>chosen(b,b.dataset[key]===val));
  $('#autoSetup').hidden=method!=='auto';$('#drawSetup').hidden=method==='auto';
  $('#starSequenceRow').hidden=!$('#autoShow').checked;
@@ -12069,11 +12099,12 @@ async function renderScore(plan){
 async function nativeMp4(plan,frame){
  if(!window.VideoEncoder||!window.VideoFrame||!window.Mp4Muxer)return null;
  // Offline frames must never be dropped to keep up with a wall clock.
- const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'quality',framerate:plan.fps,bitrate:5600000,avc:{format:'avc'}};
+ const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'quality',framerate:plan.fps,bitrate:videoRate(plan),avc:{format:'avc'}};
  const acfg={codec:'mp4a.40.2',numberOfChannels:2,sampleRate:48000,bitrate:160000};
  if(plan.sound&&(!window.AudioEncoder||!(await AudioEncoder.isConfigSupported(acfg)).supported))return null;
- // A busy or unavailable hardware encoder needn't force a real-time recording.
- for(const hardwareAcceleration of ['no-preference','prefer-software']){
+ // Prefer a consistent software pipeline for large offline renders.
+ const order=plan.width*plan.height>=1920*1080?['prefer-software','no-preference']:['no-preference','prefer-software'];
+ for(const hardwareAcceleration of order){
    checkAbort();
    const video={...cfg,hardwareAcceleration};
    try{
@@ -12120,14 +12151,27 @@ async function encodeFilm(plan,frame,cfg,acfg){
    }catch(e){throw Object.assign(new Error(e.message),{audioFailure:true})}
    checkAbort();$('#progressText').textContent=ui('Rendering…');
    v.configure(cfg);
+   // An accelerated canvas can change backing formats mid-animation. Give
+   // the software encoder a fixed RGBA layout throughout the entire film.
+   const cpu=cfg.hardwareAcceleration==='prefer-software'
+      ?frame.getContext('2d',{alpha:false,willReadFrequently:true}):null;
    let N=Math.round(plan.length*fps),prev=0;
    for(let i=0;i<N;i++){
      checkAbort();if(failed)throw failed;
      filmFrame(frame,i/fps,plan);
-     let f=new VideoFrame(frame,{timestamp:Math.round(i*1e6/fps),duration:Math.round((i+1)*1e6/fps)-Math.round(i*1e6/fps)});
+     const timestamp=Math.round(i*1e6/fps),timing={timestamp,duration:Math.round((i+1)*1e6/fps)-timestamp};
+     const f=cpu?new VideoFrame(cpu.getImageData(0,0,cfg.width,cfg.height).data,
+       {...timing,format:'RGBA',codedWidth:cfg.width,codedHeight:cfg.height}):new VideoFrame(frame,timing);
      try{v.encode(f,{keyFrame:i%(fps*2)===0})}finally{f.close()}
      if(performance.now()-prev>=95||i===N-1){prev=performance.now();percent(frame,(i+1)/N*.99);await wait(0)}
-     while(v.encodeQueueSize>5&&!failed){checkAbort();await wait(4)}
+     if(v.encodeQueueSize>5){
+       const since=performance.now();
+       while(v.encodeQueueSize>5&&!failed){
+         checkAbort();
+         if(performance.now()-since>15000)throw Error('Video encoder stalled');
+         await wait(4)
+       }
+     }
    }
    await v.flush();checkAbort();if(failed)throw failed;
    if(framesWritten!==N)throw Error('Incomplete video frames');
@@ -12211,7 +12255,7 @@ async function captureFallback(plan,frame){
     audio=new AudioContext();await audio.resume();let dest=audio.createMediaStreamDestination(),music=await renderScore(plan);
     source=audio.createBufferSource();source.buffer=music;source.connect(dest);stream.addTrack(dest.stream.getAudioTracks()[0])
   }
-  let chunks=[];rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6500000});
+  let chunks=[];rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:videoRate(plan)});
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onerror=e=>{problem=e.error||Error(incompleteVideo)};
   const done=new Promise(res=>rec.onstop=res);
@@ -12360,6 +12404,7 @@ async function renderMovie(clip=null){
  finally{busy=false}
 }
 function startExport(){
+ $('#quality').onchange=updatePlan;
  $('#starSequence').onchange=()=>{S.starSequence=$('#starSequence').checked;updatePlan()};
  $('#checkStory').onclick=async()=>{await studioResources.typeReady();if($('#output').open&&!busy)openStoryPreview()};
  $('#letterTime').onchange=updatePlan;

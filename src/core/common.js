@@ -104,7 +104,10 @@ function download(blob,name){
 function drawFit(c,im,x,y,w,h){
  if(!im)return;
  let s=min(w/im.width,h/im.height);
- c.drawImage(im,x-im.width*s/2,y-im.height*s/2,im.width*s,im.height*s)
+ const quality=c.imageSmoothingQuality;
+ c.imageSmoothingQuality='high';
+ c.drawImage(im,x-im.width*s/2,y-im.height*s/2,im.width*s,im.height*s);
+ c.imageSmoothingQuality=quality
 }
 function setFont(c,n,f){c.font=n+'px '+(typeof f==='string'?f:fonts[f]+','+zhFallback)}
 function textFit(c,text,x,y,size,w,font,col,align='center',height=size*1.4){

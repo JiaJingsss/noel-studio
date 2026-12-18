@@ -1,7 +1,17 @@
 let method='auto',ratio='wide',inputMode='stars',movie=null,abortRender=false,finishedClip=null;
 // Keep the original control labels so the recipient can switch languages independently.
 const playerTemplate=$('#studio').outerHTML;
-const dimensions={wide:[1280,720],tall:[720,1280],square:[960,960]};
+const dimensions={wide:[1920,1080],tall:[1080,1920],square:[1440,1440]};
+const compactDimensions={wide:[1280,720],tall:[720,1280],square:[960,960]};
+function videoRate(plan){
+ return plan.width*plan.height>=1920*1080?16000000:7400000
+}
+function qualityOptions(){
+ const [full,compact]=$('#quality').options;
+ const px=table=>min(...table[ratio])+(ratio==='square'?' px':'p');
+ full.textContent=ui('Full HD')+' · '+px(dimensions);
+ compact.textContent=ui('Compact')+' · '+px(compactDimensions)
+}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function storySeconds(minimum){
  const letters=Array.from(S.letter.trim()).reduce((n,t)=>n+(/\s/u.test(t)?0:/[\x00-\x7f]/.test(t)?.4:1),0);
@@ -24,6 +34,7 @@ function openStoryPreview(){
  }
  if(p.tour)scenes.push({time:p.tour.gatherAt+1.42,label:ui('Gather the tree')});
  const modal=$('#filmProof'),frame=$('#proofFrame'),prev=$('#proofPrevious'),next=$('#proofNext');
+ frame.width=p.width;frame.height=p.height;
  let pos=0;
  const show=delta=>{
    pos=(pos+delta+scenes.length)%scenes.length;
@@ -62,7 +73,8 @@ function setupCounts(){
 }
 
 function filmPlan(clip=null){
- let intro=introLength(),[width,height]=dimensions[ratio],duration=+$('#hold').value,wide=ratio==='wide';
+ const sizes=$('#quality').value==='compact'?compactDimensions:dimensions;
+ let intro=introLength(),[width,height]=sizes[ratio],duration=+$('#hold').value,wide=ratio==='wide';
  const story=ratio==='tall',autoTime=max(duration,4.25);
  const cardTime=story?(Number($('#letterTime').value)||storySeconds(method==='draw'||clip?4.25:autoTime)):autoTime;
  if(!clip&&method==='auto'&&$('#autoShow').checked&&$('#starSequence').checked){
@@ -111,6 +123,7 @@ function outState(step){
  $('#output .close').hidden=step==='progress';$('#err').hidden=true;$('#output').scrollTop=0;
 }
 function updatePlan(){
+ qualityOptions();
  for(let [key,val] of [['ratio',ratio],['record',method],['control',inputMode]])$$('[data-'+key+']').forEach(b=>chosen(b,b.dataset[key]===val));
  $('#autoSetup').hidden=method!=='auto';$('#drawSetup').hidden=method==='auto';
  $('#starSequenceRow').hidden=!$('#autoShow').checked;
@@ -213,11 +226,12 @@ async function renderScore(plan){
 async function nativeMp4(plan,frame){
  if(!window.VideoEncoder||!window.VideoFrame||!window.Mp4Muxer)return null;
  // Offline frames must never be dropped to keep up with a wall clock.
- const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'quality',framerate:plan.fps,bitrate:5600000,avc:{format:'avc'}};
+ const cfg={width:plan.width,height:plan.height,codec:'avc1.420028',latencyMode:'quality',framerate:plan.fps,bitrate:videoRate(plan),avc:{format:'avc'}};
  const acfg={codec:'mp4a.40.2',numberOfChannels:2,sampleRate:48000,bitrate:160000};
  if(plan.sound&&(!window.AudioEncoder||!(await AudioEncoder.isConfigSupported(acfg)).supported))return null;
- // A busy or unavailable hardware encoder needn't force a real-time recording.
- for(const hardwareAcceleration of ['no-preference','prefer-software']){
+ // Prefer a consistent software pipeline for large offline renders.
+ const order=plan.width*plan.height>=1920*1080?['prefer-software','no-preference']:['no-preference','prefer-software'];
+ for(const hardwareAcceleration of order){
    checkAbort();
    const video={...cfg,hardwareAcceleration};
    try{
@@ -264,14 +278,27 @@ async function encodeFilm(plan,frame,cfg,acfg){
    }catch(e){throw Object.assign(new Error(e.message),{audioFailure:true})}
    checkAbort();$('#progressText').textContent=ui('Rendering…');
    v.configure(cfg);
+   // An accelerated canvas can change backing formats mid-animation. Give
+   // the software encoder a fixed RGBA layout throughout the entire film.
+   const cpu=cfg.hardwareAcceleration==='prefer-software'
+      ?frame.getContext('2d',{alpha:false,willReadFrequently:true}):null;
    let N=Math.round(plan.length*fps),prev=0;
    for(let i=0;i<N;i++){
      checkAbort();if(failed)throw failed;
      filmFrame(frame,i/fps,plan);
-     let f=new VideoFrame(frame,{timestamp:Math.round(i*1e6/fps),duration:Math.round((i+1)*1e6/fps)-Math.round(i*1e6/fps)});
+     const timestamp=Math.round(i*1e6/fps),timing={timestamp,duration:Math.round((i+1)*1e6/fps)-timestamp};
+     const f=cpu?new VideoFrame(cpu.getImageData(0,0,cfg.width,cfg.height).data,
+       {...timing,format:'RGBA',codedWidth:cfg.width,codedHeight:cfg.height}):new VideoFrame(frame,timing);
      try{v.encode(f,{keyFrame:i%(fps*2)===0})}finally{f.close()}
      if(performance.now()-prev>=95||i===N-1){prev=performance.now();percent(frame,(i+1)/N*.99);await wait(0)}
-     while(v.encodeQueueSize>5&&!failed){checkAbort();await wait(4)}
+     if(v.encodeQueueSize>5){
+       const since=performance.now();
+       while(v.encodeQueueSize>5&&!failed){
+         checkAbort();
+         if(performance.now()-since>15000)throw Error('Video encoder stalled');
+         await wait(4)
+       }
+     }
    }
    await v.flush();checkAbort();if(failed)throw failed;
    if(framesWritten!==N)throw Error('Incomplete video frames');
@@ -355,7 +382,7 @@ async function captureFallback(plan,frame){
     audio=new AudioContext();await audio.resume();let dest=audio.createMediaStreamDestination(),music=await renderScore(plan);
     source=audio.createBufferSource();source.buffer=music;source.connect(dest);stream.addTrack(dest.stream.getAudioTracks()[0])
   }
-  let chunks=[];rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6500000});
+  let chunks=[];rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:videoRate(plan)});
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onerror=e=>{problem=e.error||Error(incompleteVideo)};
   const done=new Promise(res=>rec.onstop=res);

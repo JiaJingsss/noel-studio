@@ -3,6 +3,7 @@ const zhUI = {
  'Demo':'演示','Stop demo':'退出演示','Starfield demo':'星海 3D 环绕演示',
  'Scatter into stars before opening':'先进入 3D 环绕星海，再逐个展开',
  'Fine particles':'星海粒子',
+ 'Video quality':'视频清晰度','Full HD':'全高清','Compact':'小文件',
  'Gather the tree':'星光聚回圣诞树','Your letter':'圣诞贺卡',
  'Preparing your offline card…':'正在准备离线贺卡，首次保存需要加载字体和手势素材…',
  'Download again':'再次下载',

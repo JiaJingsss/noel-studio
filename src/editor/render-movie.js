@@ -24,6 +24,7 @@ async function renderMovie(clip=null){
  finally{busy=false}
 }
 function startExport(){
+ $('#quality').onchange=updatePlan;
  $('#starSequence').onchange=()=>{S.starSequence=$('#starSequence').checked;updatePlan()};
  $('#checkStory').onclick=async()=>{await studioResources.typeReady();if($('#output').open&&!busy)openStoryPreview()};
  $('#letterTime').onchange=updatePlan;
